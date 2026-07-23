@@ -1,0 +1,62 @@
+{
+    "id": "b1_sanctuary",
+    "chapter": 0,
+    "name": "圣殿之钥",
+    "type": "rsa_meta",
+    "description": "B1层访问控制系统。需要输入正确的RSA公钥(N,e)来解锁通往B1层的门。",
+    "cipher_text": "B1 ACCESS PROTOCOL v1.0\n状态：已封存\n输入RSA公钥 (格式: N,e)",
+    "answer": "3896147,5",
+    "answer_type": "rsa_public_key",
+    "decrypted_text": "B1层大门已打开。楼梯向下延伸，消失在黑暗中。",
+    "fragment_id": 0,
+    "fragment_value": 0,
+    "unlock_tool": "",
+    "unlock_next": "",
+    "hint_after_3_fails": "两个素数年。一个刻在走廊墙上，一个在埃里克签名里。",
+    "hint_after_6_fails": "去休息室找林。她留了e的值。",
+    "hint_after_9_fails": "1997和1951。都是素数。相乘得到N。",
+    "hint_after_12_fails": "N = 1997 × 1951 = 3896147, e = 5",
+    "archive_location": {
+        "floor": "B1",
+        "shelf": "B1层入口",
+        "call_number": "SANCTUARY",
+        "description": "B1层于1951年封存。门在B2东侧尽头的水泥墙后面。需要RSA公钥解锁。"
+    },
+    "dark_layers": {},
+    "key_data": {
+        "p": 1997,
+        "q": 1951,
+        "N": 3896147,
+        "e": 5,
+        "p_source": "埃里克的签名年份（每封信上都有E.N. 1997）",
+        "q_source": "走廊平面图上刻的封存年份（1951年封存）",
+        "e_source": "林在休息室留的笔记（B1用e=5）"
+    },
+    "clues": [
+        {
+            "location": "archive/hallway",
+            "content": "B1层平面图上刻着：1951年封存。审批人：CTL-001。",
+            "reveals": "q = 1951"
+        },
+        {
+            "location": "archive/desk",
+            "content": "两个素数年。一个是我找到门的那年——每封信上都有。一个是门被封死的那年——刻在走廊的墙上。相乘就是N。e不在我的笔记里。去问林。",
+            "reveals": "N = p × q, p = 1997 (from signature)"
+        },
+        {
+            "location": "archive/breakroom",
+            "content": "那是第五章的钥匙。不是B1的。B1用e=5。",
+            "reveals": "e = 5"
+        },
+        {
+            "location": "me_reply",
+            "content": "P.S. THERE IS ANOTHER DOOR. B1 FLOOR. THE KEY IS IN TIME. TWO PRIME YEARS. ONE ON EVERY LETTER HE WROTE. ONE CARVED IN THE WALL.",
+            "reveals": "confirms p and q are years"
+        },
+        {
+            "location": "true_ending_cg",
+            "content": "信封背面：B1。两个素数年。一个刻在门上，一个在我名字旁边。e去问林。",
+            "reveals": "confirms the puzzle structure"
+        }
+    ]
+}

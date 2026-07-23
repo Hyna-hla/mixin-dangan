@@ -1,0 +1,36 @@
+{
+	"id": "ch3_enigma",
+	"chapter": 3,
+	"name": "地下室终端机的日志",
+	"type": "enigma",
+	"description": "486的DOS界面下出现GHOST目录，里面是BLEX.LOG——从这台机器截获的德文Enigma密电。转子型号III-I-II。GHOST目录下还有BLEX.NOTE——埃里克的笔记：先固定插线板为空，试转子。",
+
+	"cipher_text": "WFVTFTBFTIDJT 0800 VJR\n\nEKE NCSDJIOG GFJOFTTF GRJM NFWMBPN 1997 FT WBT NBEHUYAFEHUGR JO ASEHJX\n\nES XESUTFEKUG EUYAT CUG FES HETVPMCTUG\n\nNBGCIUTF CKUG NVOMFT E 1973 04\n\nHGHF KN EGN LCLUGN LTIFI BFTEJEH AW SFKNFP HJPTFTLBUSFPEO UADJEO",
+	"answer": "abc",
+	"answer_type": "rotor_position",
+	"decrypted_text": "WETTERBERICHT 0800 UHR\n\nDIE MASCHINE GEHOERTE ERIK NEUMANN 1997 ER WAR NACHTWAECHTER IM ARCHIV\n\nER VERSTECKTE ETWAS AUF DER FESTPLATTE\n\nNAECHSTE AKTE NUMMER E 1973 04\n\nGEHE IN DEN KALTEN KRIEG BEREICH ZU SEINEN HINTERLASSENEN SACHEN",
+
+	"fragment_id": 3,
+	"fragment_value": 11,
+	"unlock_tool": "kerberos",
+	"unlock_next": "kerberos",
+
+	"hint_after_3_fails": "先试转子位置，从AAA开始，每个位置试一遍。转子型号已知III-I-II。——E.",
+	"hint_extended": "提示：答案是三个小写字母，从a开始。转子型号III-I-II已固定，只需要找到正确的起始位置。从aaa开始逐个试。",
+	"hint_critical": "转子位置输入abc。",
+
+	"archive_location": {
+		"floor": "B2",
+		"shelf": "GHOST目录",
+		"call_number": "BLEX.LOG",
+		"description": "486的DOS界面下出现从未见过的目录GHOST。里面是BLEX.LOG——从这台机器本身截获的加密通信。文件最后一行：这台机器在1997年连接过档案馆的内部网络。"
+	},
+
+	"dark_layers": {
+		"rsa_browser": {
+			"puzzle_id": "ch3_enigma_dark_rsa",
+			"description": "日志文件的空白区嵌着一张低分辨率黑白照片——埃里克和林在档案馆门口的合影。照片背面手写：1994年冬。",
+			"hidden_text": "埃里克和林在1994年冬的合影。两人相识。"
+		}
+	}
+}

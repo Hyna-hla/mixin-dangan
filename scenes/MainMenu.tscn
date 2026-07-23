@@ -1,0 +1,138 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/MainMenu.gd" id="1_menu"]
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1_menu")
+
+[node name="BG" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.04, 0.035, 0.02, 1)
+
+[node name="LeftPanel" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="TitleLabel" type="Label" parent="LeftPanel"]
+layout_mode = 1
+offset_left = 60.0
+offset_top = 70.0
+offset_right = 420.0
+offset_bottom = 130.0
+theme_override_font_sizes/font_size = 36
+text = "密信档案"
+horizontal_alignment = 0
+
+[node name="SubtitleLabel" type="Label" parent="LeftPanel"]
+layout_mode = 1
+offset_left = 60.0
+offset_top = 140.0
+offset_right = 420.0
+offset_bottom = 165.0
+modulate = Color(0.75, 0.6, 0.3, 1)
+theme_override_font_sizes/font_size = 16
+text = "CIPHER ARCHIVE — ADYTUM"
+horizontal_alignment = 0
+
+[node name="VBox" type="VBoxContainer" parent="LeftPanel"]
+layout_mode = 1
+offset_left = 60.0
+offset_top = 210.0
+offset_right = 360.0
+offset_bottom = 470.0
+theme_override_constants/separation = 12
+
+[node name="StartBtn" type="Button" parent="LeftPanel/VBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(300, 44)
+text = "开始游戏"
+
+[node name="LoadBtn" type="Button" parent="LeftPanel/VBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(300, 44)
+text = "读取存档"
+
+[node name="SettingsBtn" type="Button" parent="LeftPanel/VBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(300, 44)
+text = "设置"
+
+[node name="GalleryBtn" type="Button" parent="LeftPanel/VBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(300, 44)
+text = "结局回廊"
+
+[node name="QuitBtn" type="Button" parent="LeftPanel/VBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(300, 44)
+text = "退出"
+
+[node name="VersionLabel" type="Label" parent="LeftPanel"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 60.0
+offset_top = -28.0
+offset_right = 200.0
+offset_bottom = -8.0
+modulate = Color(0.5, 0.4, 0.18, 1)
+theme_override_font_sizes/font_size = 12
+text = "v1.0  CIPHER.EXE"
+horizontal_alignment = 0
+
+[node name="DecorPanel" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 460.0
+offset_top = 50.0
+offset_right = -24.0
+offset_bottom = -40.0
+mouse_filter = 2
+
+[node name="DecorLabel" type="RichTextLabel" parent="DecorPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 8.0
+offset_top = 34.0
+offset_right = -8.0
+offset_bottom = -8.0
+bbcode_enabled = true
+text = ""
+mouse_filter = 2
+
+[node name="StatusBar" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -28.0
+offset_right = 0.0
+offset_bottom = -8.0
+modulate = Color(0.5, 0.4, 0.18, 1)
+theme_override_font_sizes/font_size = 12
+text = "C:\\ADYTUM> _"
+horizontal_alignment = 2
+
+[node name="CRTOverlay" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0, 0, 0, 0)
+mouse_filter = 2

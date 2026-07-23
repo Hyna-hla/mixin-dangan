@@ -1,0 +1,42 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="密信档案"
+config/description="密码学解谜游戏 - 在486计算机上解开两千年加密记忆"
+run/main_scene="res://scenes/MainMenu.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://icon.svg"
+
+[autoload]
+
+GameState="*res://scripts/autoload/GameState.gd"
+PuzzleEngine="*res://scripts/autoload/PuzzleEngine.gd"
+NarrativeSystem="*res://scripts/autoload/NarrativeSystem.gd"
+SaveSystem="*res://scripts/SaveSystem.gd"
+SoundManager="*res://scripts/autoload/SoundManager.gd"
+SettingsSystem="*res://scripts/autoload/SettingsSystem.gd"
+I18nSystem="*res://scripts/autoload/I18nSystem.gd"
+Steamworks="*res://scripts/autoload/Steamworks.gd"
+LoreSystem="*res://scripts/autoload/LoreSystem.gd"
+StatsSystem="*res://scripts/autoload/StatsSystem.gd"
+
+[display]
+
+window/stretch/mode="canvas_items"
+window/size/viewport=Vector2i(1024, 768)
+window/title="密信档案"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0, 0, 0, 1)

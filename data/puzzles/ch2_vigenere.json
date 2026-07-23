@@ -1,0 +1,36 @@
+{
+	"id": "ch2_vigenere",
+	"chapter": 2,
+	"name": "档案柜里的密信",
+	"type": "vigenere",
+	"description": "一封火漆封口的信，用维吉尼亚密码加密。信纸背面有水印，但模糊不可辨。需要找到密钥。",
+
+	"cipher_text": "YPV WRZPJZ BRRV XMM FTRMIW ECYYC RTB JXBO EY BYI FTVKITI ADBY NZPR MYRJVV Q 1941 03 FS YW NEE ZKJ",
+	"answer": "firenze",
+	"answer_type": "key",
+	"decrypted_text": "THE SEALER KNEW THE OPENER WOULD NOT STOP AT THE SURFACE NEXT FILE NUMBER D 1941 03 GO TO WAR AGE",
+
+	"fragment_id": 2,
+	"fragment_value": 7,
+	"unlock_tool": "enigma",
+	"unlock_next": "enigma",
+
+	"hint_after_3_fails": "密钥和这封信的起源地有关。看看档案描述里提到了什么地名。——E.",
+	"hint_extended": "提示：频率统计工具可以算出密钥长度——试试7。然后看档案描述里提到的意大利城市，用它的意大利语名做密钥。",
+	"hint_critical": "密钥是firenze（佛罗伦萨的意大利语名）。",
+
+	"archive_location": {
+		"floor": "3F",
+		"shelf": "文艺复兴捐赠区",
+		"call_number": "C-1467-02",
+		"description": "原件是佛罗伦萨美第奇档案馆1998年捐赠的。一摞家族账本里夹着一封火漆封口的信，火漆上有美第奇家族徽章。"
+	},
+
+	"dark_layers": {
+		"enigma": {
+			"puzzle_id": "ch2_vigenere_dark_enigma",
+			"description": "密信边缘的数字编码，用Enigma解密后可见。",
+			"hidden_text": "编号是对的，但顺序不对。——L."
+		}
+	}
+}

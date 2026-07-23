@@ -1,0 +1,36 @@
+{
+	"id": "ch4_kerberos",
+	"chapter": 4,
+	"name": "前管理员的密钥交换",
+	"type": "kerberos",
+	"description": "冷战档案区找到埃里克1997年12月写的备忘录，模拟1973年的密钥交换场景。备忘录暗示：在不安全的信道上交换密钥需要可信第三方。启动KDC服务。",
+
+	"cipher_text": "1973年模拟通信记录：\n东德间谍：\"我有情报。但信使不可信，电话被窃听。如何交换密钥？\"\n\n备忘录描述了几种方案，但每种都有漏洞。\n\n备忘录页脚：K 和 L 两个字母反复出现。",
+	"answer": "kdc-start",
+	"answer_type": "command",
+	"decrypted_text": "密钥交换成功后，终端收到延迟消息——埃里克1997年写下的文字：\n\n\"如果你看到这个，说明你走得比我远。1997年我只到了这里——我知道下一关是什么，但我解不开。公钥。它是反直觉的。公钥可以公开——我理解这个句子，但我转不过弯来。你能转过去吗？编号 F-2004-05。在计算机科学区。\"",
+
+	"fragment_id": 4,
+	"fragment_value": 13,
+	"unlock_tool": "rsa_browser",
+	"unlock_next": "rsa_browser",
+
+	"hint_after_3_fails": "K在备忘录里反复出现。在密码学中，它是一种解决信任问题的服务。试试在终端启动它。——E.",
+	"hint_extended": "提示：KDC = Key Distribution Center。命令格式是「缩写-动作」，用小写。想想一个服务怎么「启动」。",
+	"hint_critical": "输入kdc-start。",
+
+	"archive_location": {
+		"floor": "5F",
+		"shelf": "冷战档案区",
+		"call_number": "E-1973-04",
+		"description": "档案盒贴着'克格勃解密文件'标签。但里面的东西和克格勃无关。埃里克放在那里的——一份打字机打出的备忘录，日期1997年12月。"
+	},
+
+	"dark_layers": {
+		"shamir": {
+			"puzzle_id": "ch4_kerberos_dark_shamir",
+			"description": "备忘录页脚的K和L编码，用SHAMIR分解后得到一段DES加密文本，密钥是ADYTUM。",
+			"hidden_text": "林知微。档案馆CTL-002。1994年退休。我没有离开。"
+		}
+	}
+}

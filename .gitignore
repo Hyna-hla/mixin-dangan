@@ -1,0 +1,19 @@
+﻿# Godot 4+ specific ignores
+.godot/
+/android/
+/builds/
+
+# Mono / C# specific
+.mono/
+data_*/
+mono_crash.*.json
+
+# System files
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
+
+# Editor files
+*.swp
+*~

@@ -1,0 +1,36 @@
+{
+	"id": "ch1_caesar",
+	"chapter": 1,
+	"name": "凯撒的便条",
+	"type": "caesar",
+	"description": "一张泛黄的便条，每个字母都偏移过。拖动转盘，找到通顺的明文。",
+
+	"cipher_text": "DWWDFN DW GDZQ IURP WKH QRUWK JDS EXUQ WKLV PHVVDJH",
+	"answer": "3",
+	"answer_type": "shift_value",
+	"decrypted_text": "ATTACK AT DAWN FROM THE NORTH GAP BURN THIS MESSAGE",
+
+	"fragment_id": 1,
+	"fragment_value": 2,
+	"unlock_tool": "frequency",
+	"unlock_next": "vigenere",
+
+	"hint_after_3_fails": "试试从0到25依次移位。只有一个是通顺的。",
+	"hint_extended": "提示：密文第一个词是DWWDFN。如果明文是ATTACK，D到A差了几位？用那个数字试试。",
+	"hint_critical": "答案就是3。输入3。",
+
+	"archive_location": {
+		"floor": "B2",
+		"shelf": "公元前档案区",
+		"call_number": "B-0058-01",
+		"description": "一张泛黄的便条，用透明档案袋封着。里面是羊皮纸的照片复印件，原件的拉丁文已模糊。"
+	},
+
+	"dark_layers": {
+		"vigenere": {
+			"puzzle_id": "ch1_caesar_dark_vigenere",
+			"description": "便条背面隐形墨水区域，用维吉尼亚密钥FIRENZE解密后可见。",
+			"hidden_text": "写下这行字时，我的名字还不叫埃里克。——E."
+		}
+	}
+}

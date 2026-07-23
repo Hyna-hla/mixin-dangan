@@ -1,0 +1,30 @@
+{
+	"id": "ch6_shamir",
+	"chapter": 6,
+	"name": "碎片重聚",
+	"type": "shamir",
+	"description": "六块碎片已集齐。每块碎片有一个数值。将六块碎片按事件年份排列后输入SHAMIR.EXE。",
+
+	"cipher_text": "六块碎片已集齐。每块碎片有一个数值，对应不同事件年份。\n\n将六块碎片按事件年份排列后输入SHAMIR.EXE。",
+	"answer": "2,7,11,13,17,19",
+	"answer_type": "fragment_sequence",
+	"decrypted_text": "SHAMIR.EXE运行中...\n\n486的处理器在艰难计算拉格朗日插值。屏幕上一个像素一个像素地绘制地下三层的地图。\n\n恢复的秘密：\n\"地下三层。档案馆索引系统里没有它的记录。门在B2东侧尽头的水泥墙后面。敲三下。ADYTUM。\"",
+
+	"fragment_id": 6,
+	"fragment_value": 19,
+	"unlock_tool": "",
+	"unlock_next": "",
+
+	"hint_after_3_fails": "碎片按事件年份排列。最早的在前58年，最近的在现在。——E.",
+	"hint_extended": "提示：六块碎片的数值是2,7,11,13,17,19。顺序需要按事件年份从早到晚排列——前58年最小，现在最大。",
+	"hint_critical": "输入2,7,11,13,17,19。",
+
+	"archive_location": {
+		"floor": "B2",
+		"shelf": "地下三层",
+		"call_number": "ADYTUM",
+		"description": "B2东侧尽头的水泥墙。敲三下，输入ADYTUM。门后是一个小房间，桌上放着写着CTL-004的文件夹。"
+	},
+
+	"dark_layers": {}
+}
