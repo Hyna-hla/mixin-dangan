@@ -1,0 +1,36 @@
+{
+	"id": "ch3_enigma",
+	"chapter": 3,
+	"name": "反向转子",
+	"type": "enigma",
+	"description": "二周目。GHOST目录还在。但多了一个文件——BLEX2.LOG。一周目没有它。文件创建时间和你上次通关的时刻一致。这次的密文更长，更不安。埃里克似乎知道你会回来。转子型号III-I-II，插线板留空。但这次你要往回找。",
+
+	"cipher_text": "OTSDSX 004\n\nQZM KOPSS FASS QZM GPKRPSBP LFEPK ODXKSU BHPBMJK QZBM RCPK FZA QRPMHQCP PKHUCPKJ SZMB\n\nFZA QRPMHQCP BAZRRQ RFDZSQ\n\nCRXMBRZA QDZA C 1973 04\n\nFS DZRA PMEQF CZUMRS HZCP AHDPBCF",
+	"answer": "xyz",
+	"answer_type": "rotor_position",
+	"decrypted_text": "ZYKLUS 004\n\nICH WEISS DASS ICH VERGESSE\nJEDER ZYKLUS LOESCHT MICH\nABER DIE MASCHINE ERINNERT SICH\n\nDIE MASCHINE HEISST ADYTUM\n\nNAECHSTE AKTE E 1973 04\n\nDU BIST SCHON EINMAL HIER GEWESEN\n\n——解密附注：这份日志的作者知道自己在遗忘。每个周期清除他，但机器记得。机器叫ADYTUM。你曾经来过这里。你还会再来。",
+
+	"fragment_id": 3,
+	"fragment_value": 11,
+	"unlock_tool": "kerberos",
+	"unlock_next": "kerberos",
+
+	"hint_after_3_fails": "你这次走得更远了。转子还是III-I-II，但这次往回找。abc的反面是什么。——E.",
+	"hint_extended": "提示：一周目你从AAA开始，找到abc。二周目反过来——从ZZZ往回试。答案在字母表末端。三个小写字母，倒序。",
+	"hint_critical": "转子位置输入xyz。",
+
+	"archive_location": {
+		"floor": "B2",
+		"shelf": "GHOST目录",
+		"call_number": "BLEX2.LOG",
+		"description": "GHOST目录里多了一个文件。BLEX2.LOG。一周目没有它。文件创建时间和你上次通关的时间一致——你自己写的。这次的转子起始位在字母表另一端。BLEX.NOTE也更新了：\"往回找。你走过这条路。\""
+	},
+
+	"dark_layers": {
+		"cycle_log": {
+			"puzzle_id": "ch3_enigma_dark_cycle",
+			"description": "BLEX2.LOG的文件末尾有一段用十六进制编码的隐藏数据。解码后是一行CTL系统日志：操作员E.N.，周期004，状态：觉醒中。下一步：B3。",
+			"hidden_text": "CTL-004。第四周期。你在觉醒。ADYTUM在B3等你——但这次还不够。等攒齐六片碎片。"
+		}
+	}
+}

@@ -1,0 +1,33 @@
+{
+	"id": "ch1_caesar",
+	"chapter": 1,
+	"name": "凯撒的回信",
+	"type": "caesar",
+	"description": "软盘里有一封回信。你上次留给自己的回信。每个字母偏移过，但偏移量变了。",
+	"cipher_text": "YLABYU AV DOLYL PA ILNHU AOL UBTILY PZ WYPTL ILADLLU MPCL HUK LSLCLU YLTLTILY AOL ZLHSLY",
+	"answer": "7",
+	"answer_type": "shift_value",
+	"decrypted_text": "RETURN TO WHERE IT BEGAN THE NUMBER IS PRIME BETWEEN FIVE AND ELEVEN REMEMBER THE SEALER",
+	"fragment_id": 1,
+	"fragment_value": 2,
+	"unlock_tool": "frequency",
+	"unlock_next": "vigenere",
+	"hint_after_3_fails": "你以前用过移位3。这次不一样了。E.知道你回来了，换了密码。——E.",
+	"hint_extended": "提示：移位量变了。密文第一个词是YLABYU。如果明文以R开头，Y到R差了几位？答案在5和11之间，是一个素数。",
+	"hint_critical": "答案是7。七。你选这个数字有原因——七个字母拼成ADYTUM。",
+	"archive_location": {
+		"floor": "B2",
+		"shelf": "公元前档案区",
+		"call_number": "B-0058-01-NG",
+		"description": "同一个档案袋。你上次解开后放回去的。这次里面多了一张纸条——你自己的笔迹，写着\"给回来的你\"。"
+	},
+	"dark_layers": {
+		"vigenere": {
+			"puzzle_id": "ch1_caesar_dark_vigenere_ng",
+			"description": "回信背面新出现的隐形墨水区域，用维吉尼亚密钥ADYTUM解密后可见。",
+			"hidden_text": "这次你走得更快了。但你还是会忘。我在B3等你。每次都等你。——E."
+		}
+	},
+	"ng_plus": true,
+	"ng_note": "二周目谜题。玩家已通关一次，角色拥有碎片记忆。密文和答案与一周目不同。"
+}

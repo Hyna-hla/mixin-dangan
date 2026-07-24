@@ -12,6 +12,9 @@ signal endings_updated()
 # 当前章节
 var current_chapter: int = 0
 
+# 二周目标志（运行时状态，reset时根据元进度自动判定）
+var is_new_game_plus: bool = false
+
 # 已解锁工具
 var unlocked_tools: Array[String] = []
 
@@ -76,6 +79,11 @@ const PROGRESS_PATH = "user://progress.json"
 
 ## 重置游戏状态（新游戏）— 不清除元进度
 func reset() -> void:
+	# 根据元进度判定是否为二周目（通关任一结局后进入二周目）
+	is_new_game_plus = true_ending_seen or easter_egg_seen or b1_unlocked
+	# 重建暗线映射表（PuzzleEngine作为autoload已就绪）
+	if PuzzleEngine:
+		PuzzleEngine.rebuild_dark_layer_map()
 	current_chapter = 0
 	unlocked_tools.clear()
 	keychain.clear()
@@ -255,8 +263,15 @@ func save_game() -> Dictionary:
 	}
 
 func load_game(data: Dictionary) -> void:
+	# 读档时根据元进度重新判定二周目状态
+	is_new_game_plus = true_ending_seen or easter_egg_seen or b1_unlocked
+	if PuzzleEngine:
+		PuzzleEngine.rebuild_dark_layer_map()
 	current_chapter = data.get("current_chapter", 0)
-	unlocked_tools = data.get("unlocked_tools", [])
+	unlocked_tools.clear()
+	var saved_tools = data.get("unlocked_tools", [])
+	for tool_id in saved_tools:
+		unlocked_tools.append(tool_id)
 	keychain = data.get("keychain", {})
 	# JSON反序列化后字典键为String，需转为int
 	var saved_frags = data.get("fragments", {})

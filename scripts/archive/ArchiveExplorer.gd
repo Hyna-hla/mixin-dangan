@@ -111,6 +111,7 @@ var _scan_tween: Tween = null
 var _typewriter_tween: Tween = null
 var _map: ArchiveMap = null  # 档案馆视觉地图控件
 var _current_area_index: int = 0
+var _key_icon: TextureRect = null  # 档案钥匙图标
 
 # 档案馆视觉地图布局：[row, col, area_id, 缩写名]
 const MAP_LAYOUT: Array = [
@@ -160,6 +161,34 @@ func _build_ui() -> void:
 	bg.color = Color(0.06, 0.05, 0.03, 1)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+
+	# 档案室门背景图（半透明叠加，增加空间感）
+	var door_path = "res://assets/images/archive_door.jpg"
+	if FileAccess.file_exists(door_path):
+		var door_tex = load(door_path)
+		if door_tex:
+			var door_rect = TextureRect.new()
+			door_rect.texture = door_tex
+			door_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+			door_rect.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+			door_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			door_rect.modulate = Color(0.3, 0.25, 0.15, 0.2)
+			door_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(door_rect)
+
+	# 灰尘粒子贴图作为背景纹理叠加
+	var dust_path = "res://assets/images/dust_particle.jpg"
+	if FileAccess.file_exists(dust_path):
+		var dust_tex = load(dust_path)
+		if dust_tex:
+			var dust_rect = TextureRect.new()
+			dust_rect.texture = dust_tex
+			dust_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+			dust_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			dust_rect.stretch_mode = TextureRect.STRETCH_TILE
+			dust_rect.modulate = Color(0.2, 0.18, 0.1, 0.08)
+			dust_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(dust_rect)
 
 	var border_color = Color(0.4, 0.32, 0.15, 1)
 	for side in ["top", "bottom", "left", "right"]:
@@ -257,6 +286,26 @@ func _build_ui() -> void:
 
 	desc_label.text = "[color=gray]点击上方区域进行探索。每个区域可能藏有密文或线索。[/color]"
 
+	# 档案钥匙图标（找到密文时显示在描述区右上角）
+	var key_path = "res://assets/images/archive_key.jpg"
+	if FileAccess.file_exists(key_path):
+		var key_tex = load(key_path)
+		if key_tex:
+			_key_icon = TextureRect.new()
+			_key_icon.texture = key_tex
+			_key_icon.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+			_key_icon.offset_left = -100
+			_key_icon.offset_top = 250
+			_key_icon.offset_right = -24
+			_key_icon.offset_bottom = 350
+			_key_icon.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+			_key_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			_key_icon.modulate = Color(0.8, 0.65, 0.3, 0.5)
+			_key_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_key_icon.visible = false
+			_key_icon.z_index = 10
+			add_child(_key_icon)
+
 	_create_dust_particles()
 
 
@@ -311,7 +360,7 @@ func _create_dust_particles() -> void:
 ## 档案室背景中添加飘动的灰尘粒子（ColorRect + Tween 实现）
 func _add_dust_particles() -> void:
 	# 在档案室背景中添加飘动的灰尘粒子
-	for i in range(15):
+	for i in range(8):
 		var dust = ColorRect.new()
 		dust.color = Color(0.6, 0.5, 0.3, randf_range(0.05, 0.15))
 		dust.size = Vector2(2, 2)
@@ -349,6 +398,12 @@ func _on_area_pressed(area: Dictionary) -> void:
 			text += "\n\n[color=#44ff44]找到密文：[/color]\n%s" % cipher
 			current_cipher_text = cipher
 			copy_button.visible = true
+			# 找到密文时显示钥匙图标
+			if _key_icon:
+				_key_icon.visible = true
+	else:
+		if _key_icon:
+			_key_icon.visible = false
 
 	# 显示线索
 	if area.clue != "":
@@ -419,7 +474,7 @@ func _on_copy_cipher() -> void:
 		# 确保打字机效果未完成时追加的文本也可见
 		if desc_label:
 			desc_label.visible_characters = -1
-		desc_label.append_text("\n\n[color=green]密文已复制到剪贴板。回到CIPHER.EXE粘贴即可。[/color]")
+			desc_label.append_text("\n\n[color=green]密文已复制到剪贴板。回到CIPHER.EXE粘贴即可。[/color]")
 
 
 func _on_close() -> void:
@@ -514,6 +569,9 @@ class ArchiveMap extends Control:
 		mouse_filter = Control.MOUSE_FILTER_STOP
 
 	func _process(delta: float) -> void:
+		# 仅在有选中区域（闪烁指示点动画）时才重绘，避免每帧无意义重绘
+		if selected_id == "":
+			return
 		_blink_time += delta
 		queue_redraw()
 

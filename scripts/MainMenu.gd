@@ -36,7 +36,8 @@ func _ready() -> void:
 	_generate_decor_panel()
 	_add_credits_button()
 	if I18nSystem:
-		I18nSystem.language_changed.connect(_on_language_changed)
+		if not I18nSystem.language_changed.is_connected(_on_language_changed):
+			I18nSystem.language_changed.connect(_on_language_changed)
 	if start_btn:
 		start_btn.pressed.connect(_on_start)
 	if load_btn:
@@ -53,6 +54,22 @@ func _ready() -> void:
 
 
 func _add_background() -> void:
+	# 主视觉图（带标题的CRT电脑图）作为主背景
+	var banner_path = "res://assets/images/1784805199734_edit_2297516545924657..png"
+	if FileAccess.file_exists(banner_path):
+		var banner_tex = load(banner_path)
+		if banner_tex:
+			var banner_rect = TextureRect.new()
+			banner_rect.texture = banner_tex
+			banner_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+			banner_rect.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+			banner_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			banner_rect.modulate = Color(0.5, 0.5, 0.5, 0.35)
+			banner_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			banner_rect.z_index = -1
+			add_child(banner_rect)
+			move_child(banner_rect, 0)
+	# title_bg作为叠加纹理增加层次感
 	var bg_tex = load("res://assets/images/title_bg.jpg")
 	if bg_tex:
 		var tex_rect = TextureRect.new()
@@ -60,11 +77,11 @@ func _add_background() -> void:
 		tex_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 		tex_rect.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
 		tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tex_rect.modulate = Color(0.35, 0.35, 0.35, 0.5)
+		tex_rect.modulate = Color(0.35, 0.35, 0.35, 0.3)
 		tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tex_rect.z_index = -1
 		add_child(tex_rect)
-		move_child(tex_rect, 0)
+		move_child(tex_rect, 1)
 
 
 func _apply_i18n() -> void:
@@ -75,7 +92,17 @@ func _apply_i18n() -> void:
 	if subtitle_label:
 		subtitle_label.text = I18nSystem.t("main_menu.subtitle")
 	if start_btn:
-		start_btn.text = I18nSystem.t("main_menu.start")
+		var ng_available = GameState.true_ending_seen or GameState.easter_egg_seen or GameState.b1_unlocked
+		if ng_available:
+			start_btn.text = "▶ " + (I18nSystem.t("main_menu.start") if I18nSystem else "开始游戏") + "  [二周目]"
+			# NG+模式视觉区分：使用更亮的金色高亮
+			start_btn.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+			start_btn.add_theme_color_override("font_hover_color", Color(1.0, 0.95, 0.6))
+		else:
+			start_btn.text = I18nSystem.t("main_menu.start")
+			# 恢复默认颜色
+			start_btn.remove_theme_color_override("font_color")
+			start_btn.remove_theme_color_override("font_hover_color")
 	if load_btn:
 		load_btn.text = I18nSystem.t("main_menu.continue")
 	if settings_btn:
@@ -138,7 +165,6 @@ func _apply_theme() -> void:
 
 	var amber = Color(1.0, 0.78, 0.35)
 	var amber_dim = Color(0.75, 0.6, 0.3)
-	var border = Color(0.45, 0.36, 0.16)
 	var outline_col = Color(0.12, 0.10, 0.04, 1)
 
 	theme.set_color("font_color", "Label", amber)
@@ -153,8 +179,9 @@ func _apply_theme() -> void:
 	theme.set_color("font_outline_color", "Button", outline_col)
 
 	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.065, 0.03, 0)
-	sb.border_color = border
+	# 与Desktop.gd统一：不透明暗色背景 + 细暗边框
+	sb.bg_color = Color(0.1, 0.08, 0.05)
+	sb.border_color = Color(0.35, 0.28, 0.12)
 	sb.border_width_left = 1
 	sb.border_width_right = 1
 	sb.border_width_top = 1
@@ -166,17 +193,18 @@ func _apply_theme() -> void:
 	theme.set_stylebox("normal", "Button", sb)
 
 	var sb_hover = sb.duplicate()
-	sb_hover.bg_color = Color(0.12, 0.10, 0.05, 0.8)
+	# hover微亮：背景稍亮 + 琥珀色边框
+	sb_hover.bg_color = Color(0.15, 0.12, 0.07)
 	sb_hover.border_color = amber
 	theme.set_stylebox("hover", "Button", sb_hover)
 
 	var sb_pressed = sb.duplicate()
-	sb_pressed.bg_color = Color(0.15, 0.12, 0.06, 0.8)
+	sb_pressed.bg_color = Color(0.15, 0.12, 0.06)
 	sb_pressed.border_color = amber
 	theme.set_stylebox("pressed", "Button", sb_pressed)
 
 	var sb_disabled = sb.duplicate()
-	sb_disabled.bg_color = Color(0.05, 0.04, 0.02, 0)
+	sb_disabled.bg_color = Color(0.05, 0.04, 0.02)
 	sb_disabled.border_color = Color(0.2, 0.15, 0.08)
 	theme.set_stylebox("disabled", "Button", sb_disabled)
 
@@ -273,6 +301,11 @@ func _box_empty() -> String:
 func _generate_decor_panel() -> void:
 	if not decor_label:
 		return
+	# 项目约束：所有RichTextLabel需margin_top: 6
+	decor_label.add_theme_constant_override("margin_top", 6)
+	decor_label.add_theme_constant_override("margin_left", 4)
+	decor_label.add_theme_constant_override("margin_right", 4)
+	decor_label.add_theme_constant_override("margin_bottom", 4)
 
 	var L = []
 
@@ -333,6 +366,9 @@ func _generate_decor_panel() -> void:
 		L.append(CD1 + "  // B1: AVAILABLE" + CR)
 	else:
 		L.append(CD2 + "  // STATUS: WAITING..." + CR)
+	# 二周目可用提示
+	if GameState.true_ending_seen or GameState.easter_egg_seen or GameState.b1_unlocked:
+		L.append(CH1 + "  // NG+: AVAILABLE" + CR)
 	L.append(CD2 + "  // ARCHIVE.B2 - LOCKED" + CR)
 	L.append("")
 
@@ -394,6 +430,8 @@ func _generate_decor_panel() -> void:
 func _on_start() -> void:
 	SoundManager.play_click()
 	GameState.reset()
+	if GameState.is_new_game_plus:
+		print("[NG+] New Game Plus mode activated")
 	get_tree().change_scene_to_file("res://scenes/Desktop.tscn")
 
 

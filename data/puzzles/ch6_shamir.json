@@ -5,7 +5,7 @@
 	"type": "shamir",
 	"description": "六块碎片已集齐。每块碎片有一个数值。将六块碎片按事件年份排列后输入SHAMIR.EXE。",
 
-	"cipher_text": "六块碎片已集齐。每块碎片有一个数值，对应不同事件年份。\n\n将六块碎片按事件年份排列后输入SHAMIR.EXE。",
+	"cipher_text": "███████ SHAMIR.EXE — FRAGMENT VAULT ███████\n\n> FRG-001 | YR:-0058  | VAL:██\n> FRG-002 | YR:01450  | VAL:██\n> FRG-003 | YR:01941  | VAL:██\n> FRG-004 | YR:01973  | VAL:██\n> FRG-005 | YR:02004  | VAL:██\n> FRG-006 | YR:CURRENT | VAL:██\n\n> STATUS: ALL FRAGMENTS RECOVERED\n> ARRANGE BY YEAR (ASC) → INPUT VALUES\n> FORMAT: v1,v2,v3,v4,v5,v6\n█████████████████████████████████████████",
 	"answer": "2,7,11,13,17,19",
 	"answer_type": "fragment_sequence",
 	"decrypted_text": "SHAMIR.EXE运行中...\n\n486的处理器在艰难计算拉格朗日插值。屏幕上一个像素一个像素地绘制地下三层的地图。\n\n恢复的秘密：\n\"地下三层。档案馆索引系统里没有它的记录。门在B2东侧尽头的水泥墙后面。敲三下。ADYTUM。\"",

@@ -6,6 +6,7 @@ signal tool_selected(tool_id: String)
 signal chapter_completed(chapter: int)
 signal final_easter_egg_triggered()
 signal true_ending_triggered()
+signal ng_plus_ending_triggered()
 signal archive_requested()
 signal mail_received(encrypted_content: String)
 signal b1_access_triggered()
@@ -49,12 +50,20 @@ var story_phase: bool = false  # true=正在展示剧情，false=工具界面
 var _puzzle_success_handled: bool = false  # 防止_on_puzzle_success重复执行
 var _typing_active: bool = false  # 打字机效果进行中
 var _typing_tween: Tween = null
+var _key_timer: Timer = null  # 键击音计时器（需在tween被kill时手动清理）
 var _fail_counts: Dictionary = {}  # 谜题失败计数
 var _archive_opened_chapters: Dictionary = {}  # 记录已首次打开档案的章节
 var hint_btn: Button = null
 var _flash_rect: ColorRect = null
 var _write_char_count: Label = null
 var _write_status: Label = null
+var _tool_image: TextureRect = null  # 工具图片显示
+
+# 工具对应的图片路径
+var tool_image_paths: Dictionary = {
+	"caesar_wheel": "res://assets/images/caesar_wheel.jpg",
+	"enigma": "res://assets/images/enigma_machine.jpg",
+}
 
 
 var tool_modules: Dictionary = {
@@ -116,24 +125,33 @@ func _ready() -> void:
 	if not PuzzleEngine.puzzle_attempt.is_connected(_on_puzzle_attempt):
 		PuzzleEngine.puzzle_attempt.connect(_on_puzzle_attempt)
 	if tab_bar:
-		tab_bar.tab_changed.connect(_switch_tab)
+		if not tab_bar.tab_changed.is_connected(_switch_tab):
+			tab_bar.tab_changed.connect(_switch_tab)
 	if decrypt_button:
-		decrypt_button.pressed.connect(_on_decrypt_pressed)
+		if not decrypt_button.pressed.is_connected(_on_decrypt_pressed):
+			decrypt_button.pressed.connect(_on_decrypt_pressed)
 	if tool_selector:
-		tool_selector.item_selected.connect(_on_tool_selected)
+		if not tool_selector.item_selected.is_connected(_on_tool_selected):
+			tool_selector.item_selected.connect(_on_tool_selected)
 	if cipher_input:
-		cipher_input.text_changed.connect(_on_cipher_input_changed)
+		if not cipher_input.text_changed.is_connected(_on_cipher_input_changed):
+			cipher_input.text_changed.connect(_on_cipher_input_changed)
 	if archive_button:
-		archive_button.pressed.connect(_on_archive_pressed)
+		if not archive_button.pressed.is_connected(_on_archive_pressed):
+			archive_button.pressed.connect(_on_archive_pressed)
 	if encrypt_button:
-		encrypt_button.pressed.connect(_on_encrypt_pressed)
+		if not encrypt_button.pressed.is_connected(_on_encrypt_pressed):
+			encrypt_button.pressed.connect(_on_encrypt_pressed)
 	if write_tool_selector:
-		write_tool_selector.item_selected.connect(_on_write_tool_selected)
+		if not write_tool_selector.item_selected.is_connected(_on_write_tool_selected):
+			write_tool_selector.item_selected.connect(_on_write_tool_selected)
 	if win_btn_close:
-		win_btn_close.pressed.connect(_on_close_pressed)
+		if not win_btn_close.pressed.is_connected(_on_close_pressed):
+			win_btn_close.pressed.connect(_on_close_pressed)
 	# 写信面板增强：字数统计 + 状态提示
 	if write_input:
-		write_input.text_changed.connect(_update_write_char_count)
+		if not write_input.text_changed.is_connected(_update_write_char_count):
+			write_input.text_changed.connect(_update_write_char_count)
 	_write_char_count = Label.new()
 	_write_char_count.text = "0 " + (I18nSystem.t("label.char_count") if I18nSystem else "字")
 	_write_char_count.add_theme_color_override("font_color", Color(0.5, 0.45, 0.2))
@@ -156,6 +174,20 @@ func _ready() -> void:
 	_write_status.offset_bottom = -2
 	if write_panel:
 		write_panel.add_child(_write_status)
+
+	# 工具图片（右上角小图，工具选择时显示）
+	_tool_image = TextureRect.new()
+	_tool_image.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_tool_image.offset_left = -110
+	_tool_image.offset_top = 38
+	_tool_image.offset_right = -12
+	_tool_image.offset_bottom = 138
+	_tool_image.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	_tool_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_tool_image.modulate = Color(0.7, 0.6, 0.35, 0.4)
+	_tool_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tool_image.visible = false
+	decrypt_panel.add_child(_tool_image)
 
 	_apply_i18n()
 
@@ -198,6 +230,20 @@ func _on_language_changed(_lang: String) -> void:
 
 ## 章节设置 — 先展示剧情，再显示工具
 func _setup_chapter(chapter: int) -> void:
+	print("[DEBUG] _setup_chapter START: chapter=", chapter)
+	# 确保解密面板可见（防止从写信面板切换时面板不可见）
+	if current_tab != 0:
+		current_tab = 0
+		if tab_bar:
+			_switching_tab = true
+			tab_bar.current_tab = 0
+			_switching_tab = false
+	if decrypt_panel:
+		decrypt_panel.visible = true
+		decrypt_panel.modulate.a = 1.0
+	if write_panel:
+		write_panel.visible = false
+		write_panel.modulate.a = 1.0
 	chapter_decrypted = false
 	letter_sent = false
 	_puzzle_success_handled = false
@@ -229,11 +275,15 @@ func _setup_chapter(chapter: int) -> void:
 	if hint_btn:
 		hint_btn.visible = false
 	var story_text = _get_chapter_story(chapter)
+	print("[DEBUG] story_text length=", story_text.length(), " for chapter=", chapter)
 	if not story_text.is_empty():
 		# 章节标题卡（全屏淡入淡出）
+		print("[DEBUG] Showing title card for chapter ", chapter)
 		_show_chapter_title_card(chapter)
 		SoundManager.play_chapter()
+		print("[DEBUG] Before 3s wait")
 		await get_tree().create_timer(3.0).timeout
+		print("[DEBUG] After 3s wait, showing story text + ▼ button")
 		# 章节切换闪光特效
 		_play_chapter_flash()
 		# 先显示▼按钮（不等打字结束）
@@ -258,49 +308,80 @@ func _get_chapter_story(chapter: int) -> String:
 	if texts.is_empty():
 		return ""
 	var parts: Array[String] = []
-	# 主题问句（一周目/二周目差异）
-	if GameState.easter_egg_seen:
+	var ch = str(chapter)
+	# 主题问句（二周目/彩蛋后显示觉醒版）
+	if GameState.is_new_game_plus or GameState.easter_egg_seen:
 		parts.append("[color=green]你想起了什么[/color]\n\n")
 	else:
 		parts.append("[color=green]你忘记了什么？[/color]\n\n")
-	# chapter_intro（章节内心独白，深入心理状态）
-	var intro_key = "chapter_intro_ch" + str(chapter)
-	var intro = texts.get(intro_key, {})
-	if not intro.is_empty():
-		var intro_text = intro.get("text", "")
-		if GameState.easter_egg_seen and intro.has("after_easter_egg"):
-			intro_text = intro.get("after_easter_egg", intro_text)
-		parts.append("[color=#bbbbbb]" + intro_text + "[/color]\n\n")
+	# chapter_intro（章节内心独白）
+	_append_story_text(texts, "chapter_intro_ch" + ch, "#bbbbbb", parts)
 	# boot_prompt（仅第一章有）
 	if chapter == 1:
-		var bp = texts.get("boot_prompt", {})
-		if not bp.is_empty():
-			var bp_text = bp.get("text", "")
-			if GameState.easter_egg_seen and bp.has("after_easter_egg"):
-				bp_text = bp.get("after_easter_egg", bp_text)
-			parts.append("[color=green]" + bp_text + "[/color]\n")
+		_append_story_text(texts, "boot_prompt", "#88cc88", parts)
 	# chapter_transition（第二章起）
 	if chapter > 1:
-		var ct = texts.get("chapter_transition", {})
-		if not ct.is_empty():
-			var ct_text = ct.get("text", "")
-			if GameState.easter_egg_seen and ct.has("after_easter_egg"):
-				ct_text = ct.get("after_easter_egg", ct_text)
-			parts.append("[color=gray]" + ct_text + "[/color]\n\n")
-	# floppy_chX
-	var floppy_key = "floppy_ch" + str(chapter)
-	var floppy = texts.get(floppy_key, {})
-	if not floppy.is_empty():
-		var floppy_text = floppy.get("text", "")
-		if GameState.easter_egg_seen and floppy.has("after_easter_egg"):
-			floppy_text = floppy.get("after_easter_egg", floppy_text)
-		parts.append("[color=yellow]" + floppy_text + "[/color]")
+		_append_story_text(texts, "chapter_transition", "#999999", parts)
+	# 场景描写
+	for i in range(1, 4):
+		_append_story_text(texts, "ch" + ch + "_scene_" + str(i), "#aaaaaa", parts)
+	# 感官细节
+	for i in range(1, 3):
+		_append_story_text(texts, "ch" + ch + "_sensory_" + str(i), "#aa9988", parts)
+	# 机器细节
+	for i in range(1, 3):
+		_append_story_text(texts, "ch" + ch + "_machine_detail_" + str(i), "#889988", parts)
+	# 记忆碎片
+	for i in range(1, 4):
+		_append_story_text(texts, "ch" + ch + "_memory_" + str(i), "#7788aa", parts)
+	# 内心独白
+	for i in range(1, 4):
+		_append_story_text(texts, "ch" + ch + "_inner_voice_" + str(i), "#888899", parts)
+	# 历史背景
+	for i in range(1, 3):
+		_append_story_text(texts, "ch" + ch + "_historical_context_" + str(i), "#888888", parts)
+	# E.的笔记
+	for i in range(1, 3):
+		_append_story_text(texts, "ch" + ch + "_e_note_" + str(i), "#aabb44", parts)
+	# 线索面包屑
+	for i in range(1, 3):
+		_append_story_text(texts, "ch" + ch + "_breadcrumb_" + str(i), "#88aa88", parts)
+	# 档案细节
+	for i in range(1, 3):
+		_append_story_text(texts, "ch" + ch + "_archive_detail_" + str(i), "#999999", parts)
+	# 信件碎片
+	for i in range(1, 3):
+		_append_story_text(texts, "ch" + ch + "_letter_fragment_" + str(i), "#ccaa66", parts)
+	# 误导线索
+	_append_story_text(texts, "ch" + ch + "_false_lead_1", "#886655", parts)
+	# floppy_chX（收尾）
+	_append_story_text(texts, "floppy_ch" + ch, "#ddcc44", parts)
 	return "\n".join(parts)
+
+
+## 辅助函数：从文本库提取指定key的文本并追加到parts
+func _append_story_text(texts: Dictionary, key: String, color: String, parts: Array) -> void:
+	var text_data = texts.get(key, {})
+	if text_data.is_empty():
+		return
+	var text_content = text_data.get("text", "")
+	if GameState.easter_egg_seen and text_data.has("after_easter_egg"):
+		text_content = text_data.get("after_easter_egg", text_content)
+	if text_content.is_empty():
+		return
+	parts.append("[color=" + color + "]" + text_content + "[/color]\n\n")
 
 
 ## 加载章节剧情文本
 func _load_chapter_texts(chapter: int) -> Dictionary:
-	var path = "res://data/narrative/ch" + str(chapter) + "_texts.json"
+	# 二周目加载 _ng_ 版本，回退到普通版本
+	var path = ""
+	if GameState.is_new_game_plus:
+		path = "res://data/narrative/ch" + str(chapter) + "_ng_texts.json"
+		if not FileAccess.file_exists(path):
+			path = ""
+	if path.is_empty():
+		path = "res://data/narrative/ch" + str(chapter) + "_texts.json"
 	if not FileAccess.file_exists(path):
 		return {}
 	var file = FileAccess.open(path, FileAccess.READ)
@@ -333,6 +414,9 @@ func _hide_tool_ui() -> void:
 	# 剧情阶段：DecryptOutput 上移到面板顶部，充分利用空间
 	if decrypt_output:
 		decrypt_output.offset_top = 5.0
+	# 隐藏工具图片
+	if _tool_image:
+		_tool_image.visible = false
 
 
 ## 显示工具相关UI
@@ -361,14 +445,21 @@ func _show_tool_ui() -> void:
 
 ## 剧情点击继续 — 跳过打字或进入工具界面
 func _on_story_continue() -> void:
+	print("[DEBUG] _on_story_continue: typing_active=", _typing_active)
 	# 如果正在打字，第一次点击跳过打字效果
 	if _typing_active:
 		_typing_active = false
 		if _typing_tween:
 			_typing_tween.kill()
+		# tween被kill后await my_tween.finished不会触发，手动清理键击计时器防止泄漏
+		if _key_timer:
+			_key_timer.stop()
+			_key_timer.queue_free()
+			_key_timer = null
 		if decrypt_output:
 			decrypt_output.visible_ratio = 1.0
 		return
+	print("[DEBUG] Entering tool phase for chapter ", GameState.current_chapter)
 	_enter_tool_phase(GameState.current_chapter)
 
 
@@ -387,23 +478,31 @@ func _typewriter_display(text: String) -> void:
 	var duration = min(float(text.length()) * 0.025 / speed_mult, 5.0)
 	if _typing_tween:
 		_typing_tween.kill()
+	# 清理上一次遗留的键击计时器（防止跨章节累积）
+	if _key_timer:
+		_key_timer.stop()
+		_key_timer.queue_free()
+		_key_timer = null
 	var my_tween = create_tween()
 	_typing_tween = my_tween
 	# 键击音：每0.15秒播放一次
-	var key_timer = Timer.new()
-	key_timer.wait_time = 0.15
-	key_timer.autostart = true
+	_key_timer = Timer.new()
+	_key_timer.wait_time = 0.15
+	_key_timer.autostart = true
 	var key_count = 0
-	key_timer.timeout.connect(func():
+	_key_timer.timeout.connect(func():
 		if _typing_active:
 			SoundManager.play_key()
 			key_count += 1
 	)
-	add_child(key_timer)
+	add_child(_key_timer)
 	my_tween.tween_property(decrypt_output, "visible_ratio", 1.0, duration)
 	await my_tween.finished
-	key_timer.stop()
-	key_timer.queue_free()
+	# tween正常结束后清理键击计时器
+	if _key_timer:
+		_key_timer.stop()
+		_key_timer.queue_free()
+		_key_timer = null
 	# 仅当本次tween仍是当前tween时才取消激活（防止并发覆盖）
 	if _typing_tween == my_tween:
 		_typing_active = false
@@ -468,6 +567,34 @@ func _play_success_pulse() -> void:
 	get_tree().create_timer(1.0).timeout.connect(burst.queue_free)
 
 
+## 解密成功时显示火漆信封图（淡入→停留→淡出）
+var _envelope_rect: TextureRect = null
+
+func _show_envelope_flash() -> void:
+	var env_path = "res://assets/images/sealed_envelope.jpg"
+	if not FileAccess.file_exists(env_path):
+		return
+	var env_tex = load(env_path)
+	if not env_tex:
+		return
+	if _envelope_rect and is_instance_valid(_envelope_rect):
+		_envelope_rect.queue_free()
+	_envelope_rect = TextureRect.new()
+	_envelope_rect.texture = env_tex
+	_envelope_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_envelope_rect.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	_envelope_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_envelope_rect.modulate = Color(1.0, 0.9, 0.6, 0.0)
+	_envelope_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_envelope_rect.z_index = 87
+	add_child(_envelope_rect)
+	var tween = create_tween()
+	tween.tween_property(_envelope_rect, "modulate:a", 0.6, 0.3)
+	tween.tween_interval(0.8)
+	tween.tween_property(_envelope_rect, "modulate:a", 0.0, 0.8)
+	tween.tween_callback(_envelope_rect.queue_free)
+
+
 ## 章节标题卡（全屏淡入淡出）
 var _title_card: Control = null
 
@@ -478,6 +605,16 @@ var chapter_titles: Dictionary = {
 	4: "第四章 — 三头犬的信任",
 	5: "第五章 — 林的祁门红",
 	6: "第六章 — 碎片重组",
+}
+
+# 二周目章节标题
+var chapter_titles_ng: Dictionary = {
+	1: "第一章 — 凯撒的回信",
+	2: "第二章 — 封信人的路径",
+	3: "第三章 — 旧机器的新密",
+	4: "第四章 — 可信的旧友",
+	5: "第五章 — 林的遗言",
+	6: "第六章 — 重新封印",
 }
 
 func _show_chapter_title_card(chapter: int) -> void:
@@ -497,7 +634,7 @@ func _show_chapter_title_card(chapter: int) -> void:
 	card.add_child(bg)
 
 	var label = Label.new()
-	label.text = chapter_titles.get(chapter, "")
+	label.text = (chapter_titles_ng if GameState.is_new_game_plus else chapter_titles).get(chapter, "")
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -512,15 +649,19 @@ func _show_chapter_title_card(chapter: int) -> void:
 	if not puzzle.is_empty():
 		puzzle_name = puzzle.get("name", "")
 	sub_label.text = puzzle_name
-	# 显示章节图标
-	var icon_path = "res://assets/images/chapter_icon_%d.jpg" % GameState.current_chapter
+	# 章节图标：在标题卡中显示对应章节的图片
+	var icon_path = "res://assets/images/chapter_icon_%d.jpg" % chapter
 	if FileAccess.file_exists(icon_path):
 		var icon_tex = load(icon_path)
-		if icon_tex and has_node("ChapterIcon"):
-			var icon_node = get_node("ChapterIcon")
-			if icon_node is TextureRect:
-				icon_node.texture = icon_tex
-				icon_node.visible = true
+		if icon_tex:
+			var icon_rect = TextureRect.new()
+			icon_rect.texture = icon_tex
+			icon_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+			icon_rect.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+			icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			icon_rect.modulate = Color(0.6, 0.55, 0.3, 0.25)
+			icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			card.add_child(icon_rect)
 	sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	sub_label.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -570,6 +711,9 @@ func _enter_tool_phase(chapter: int) -> void:
 			next_chapter_btn.pressed.connect(_on_next_chapter_pressed)
 	# 选中当前章节工具
 	var tool_id = _get_tool_for_chapter(chapter)
+	# 安全网：确保当前章节工具已解锁（处理存档加载边界情况）
+	if not tool_id.is_empty() and not GameState.is_tool_unlocked(tool_id):
+		GameState.unlock_tool(tool_id)
 	if not tool_id.is_empty() and GameState.is_tool_unlocked(tool_id):
 		current_tool_id = tool_id
 		_select_tool_in_dropdown(tool_id)
@@ -590,7 +734,7 @@ func _enter_tool_phase(chapter: int) -> void:
 			decrypt_output.scroll_to_line(0)
 
 
-## 密文输入变化
+## 密文输入变化（预留回调，当前无处理逻辑，连接到 cipher_input.text_changed 信号）
 func _on_cipher_input_changed() -> void:
 	pass
 
@@ -644,6 +788,18 @@ func _get_tool_for_chapter(chapter: int) -> String:
 		_: return ""
 
 
+## 根据工具ID反查章节号（用于提示系统）
+func _get_chapter_from_tool(tool_id: String) -> int:
+	match tool_id:
+		"caesar_wheel": return 1
+		"vigenere": return 2
+		"enigma": return 3
+		"kerberos": return 4
+		"rsa_browser": return 5
+		"shamir": return 6
+		_: return 0
+
+
 func _select_tool_in_dropdown(tool_id: String) -> void:
 	if not tool_selector:
 		return
@@ -653,10 +809,13 @@ func _select_tool_in_dropdown(tool_id: String) -> void:
 			return
 
 
-func _refresh_tool_selector() -> void:
+func _refresh_tool_selector(silent: bool = false) -> void:
 	if not tool_selector:
 		return
 	var saved_tool = current_tool_id
+	# silent模式下阻止select()触发item_selected信号，避免_show_tool_hint覆盖输出
+	if silent:
+		tool_selector.set_block_signals(true)
 	tool_selector.clear()
 	for tool_id in tool_modules:
 		if GameState.is_tool_unlocked(tool_id):
@@ -666,13 +825,18 @@ func _refresh_tool_selector() -> void:
 	for i in range(tool_selector.item_count):
 		if tool_selector.get_item_metadata(i) == saved_tool:
 			tool_selector.select(i)
-			_on_tool_selected(i)
 			found = true
 			break
 	if not found and tool_selector.item_count > 0:
 		var last = tool_selector.item_count - 1
 		tool_selector.select(last)
-		_on_tool_selected(last)
+	if silent:
+		tool_selector.set_block_signals(false)
+	else:
+		# 非静默模式：手动触发一次工具选中回调
+		var sel = tool_selector.selected
+		if sel >= 0:
+			_on_tool_selected(sel)
 
 
 func _on_tool_selected(index: int) -> void:
@@ -688,6 +852,14 @@ func _show_tool_hint(tool_id: String) -> void:
 	if not decrypt_output:
 		return
 	_update_input_for_tool(tool_id)
+	# 更新工具图片
+	if _tool_image:
+		var img_path = tool_image_paths.get(tool_id, "")
+		if not img_path.is_empty() and FileAccess.file_exists(img_path):
+			_tool_image.texture = load(img_path)
+			_tool_image.visible = true
+		else:
+			_tool_image.visible = false
 	var hint = ""
 	match tool_id:
 		"caesar_wheel":
@@ -810,6 +982,7 @@ func _update_input_for_tool(tool_id: String) -> void:
 var _switching_tab: bool = false
 
 func _switch_tab(tab: int) -> void:
+	var old_tab = current_tab
 	current_tab = tab
 	SoundManager.play_click()
 	# 同步TabBar视觉选中状态（防止递归信号）
@@ -817,17 +990,20 @@ func _switch_tab(tab: int) -> void:
 		_switching_tab = true
 		tab_bar.current_tab = tab
 		_switching_tab = false
-	# 淡出当前面板
-	var fade_tween = create_tween()
-	fade_tween.tween_property(decrypt_panel if tab == 0 else write_panel, "modulate:a", 0.0, 0.15)
-	await fade_tween.finished
+	# 淡出旧面板（不是新面板）
+	var old_panel = decrypt_panel if old_tab == 0 else write_panel
+	if old_panel:
+		var fade_tween = create_tween()
+		fade_tween.tween_property(old_panel, "modulate:a", 0.0, 0.15)
+		await fade_tween.finished
 	# 设置面板可见性
 	_apply_tab_visibility(tab)
 	# 淡入新面板
 	var new_panel = decrypt_panel if tab == 0 else write_panel
-	new_panel.modulate.a = 0.0
-	var fade_in = create_tween()
-	fade_in.tween_property(new_panel, "modulate:a", 1.0, 0.2)
+	if new_panel:
+		new_panel.modulate.a = 0.0
+		var fade_in = create_tween()
+		fade_in.tween_property(new_panel, "modulate:a", 1.0, 0.2)
 
 
 func _apply_tab_visibility(tab: int) -> void:
@@ -859,9 +1035,7 @@ func _on_archive_pressed() -> void:
 ## 加载邮件内容到解密界面（由Desktop.gd调用）
 func load_mail_content(content: String) -> void:
 	me_reply_cipher = content
-	if tab_bar:
-		tab_bar.current_tab = 0
-	_switch_tab(0)
+	await _switch_tab(0)
 	if cipher_input:
 		cipher_input.text = content
 	_select_tool_in_dropdown("caesar_wheel")
@@ -1263,17 +1437,14 @@ func _on_puzzle_success(puzzle_id: String) -> void:
 	if hint_btn:
 		hint_btn.visible = false
 	var decrypted_text = NarrativeSystem.get_decrypted_text(puzzle_id)
-	# 解锁工具
-	var puzzle = PuzzleEngine.get_puzzle(puzzle_id)
-	if puzzle.has("unlock_tool") and not puzzle["unlock_tool"].is_empty():
-		GameState.unlock_tool(puzzle["unlock_tool"])
-	if puzzle.has("unlock_next") and not puzzle["unlock_next"].is_empty():
-		GameState.unlock_tool(puzzle["unlock_next"])
+	# 工具解锁已移至 _on_encrypt_pressed（写信发送后解锁）
 	# 解密成功动画效果
 	if decrypt_output:
 		SoundManager.play_crack()
 		# 全屏绿色脉冲
 		_play_success_pulse()
+		# 显示火漆信封图（短暂浮现后淡出）
+		_show_envelope_flash()
 		await get_tree().create_timer(0.15).timeout
 		SoundManager.play_success()
 		decrypt_output.scroll_following = false
@@ -1289,15 +1460,19 @@ func _on_puzzle_success(puzzle_id: String) -> void:
 		if not post_text.is_empty() and not post_text.begins_with("[文本缺失"):
 			await get_tree().create_timer(1.2).timeout
 			decrypt_output.append_text("\n\n[color=#aaaaaa]" + post_text + "[/color]")
-	# 第六章：真结局（用▼按钮代替自动跳转）
+	# 第六章：结局（用▼按钮代替自动跳转）
 	if GameState.current_chapter == 6:
-		# 显示▼按钮，点击后触发真结局
+		# 显示▼按钮，点击后触发结局
 		if next_chapter_btn:
 			next_chapter_btn.visible = true
 			# 断开之前的连接
 			for conn in next_chapter_btn.pressed.get_connections():
 				next_chapter_btn.pressed.disconnect(conn["callable"])
-			next_chapter_btn.pressed.connect(_on_true_ending_pressed)
+			# NG+走独立结局（打破循环），一周目走真结局
+			if GameState.is_new_game_plus:
+				next_chapter_btn.pressed.connect(_on_ng_plus_ending_pressed)
+			else:
+				next_chapter_btn.pressed.connect(_on_true_ending_pressed)
 	else:
 		# 需要写信才能继续
 		await get_tree().create_timer(0.4).timeout
@@ -1307,17 +1482,21 @@ func _on_puzzle_success(puzzle_id: String) -> void:
 
 ## 下一章
 func _on_next_chapter_pressed() -> void:
+	print("[DEBUG] _on_next_chapter_pressed: letter_sent=", letter_sent, " chapter=", GameState.current_chapter)
 	SoundManager.play_click()
 	# 提示写信（不强制，但给明确引导）
 	if not letter_sent and GameState.current_chapter < 6:
-		_switch_tab(1)  # 切到写信标签
+		print("[DEBUG] letter not sent, switching to write tab")
+		await _switch_tab(1)  # 切到写信标签
 		_set_write_output("[color=yellow]你还没写信。写完信后再继续下一章。[/color]\n[color=gray]（输入收件人、信件内容，选择加密工具，点击「加密发送」）[/color]")
 		return
 	if next_chapter_btn:
 		next_chapter_btn.visible = false
 	var next_chapter = GameState.current_chapter + 1
+	print("[DEBUG] Advancing to chapter ", next_chapter)
 	if next_chapter <= 6:
 		GameState.set_chapter(next_chapter)
+		print("[DEBUG] After set_chapter, current_chapter=", GameState.current_chapter)
 		# 章节切换时自动保存
 		SaveSystem.save_game()
 		# 章节切换音效
@@ -1329,6 +1508,13 @@ func _on_true_ending_pressed() -> void:
 	if next_chapter_btn:
 		next_chapter_btn.visible = false
 	true_ending_triggered.emit()
+
+
+## 第六章NG+结局▼按钮（打破循环）
+func _on_ng_plus_ending_pressed() -> void:
+	if next_chapter_btn:
+		next_chapter_btn.visible = false
+	ng_plus_ending_triggered.emit()
 
 
 ## 彩蛋CG▼按钮
@@ -1362,6 +1548,26 @@ func _update_write_char_count() -> void:
 			_write_status.text = "写完后点击「加密发送」"
 
 
+## 写信发送后解锁下一章工具
+func _unlock_next_chapter_tools() -> void:
+	var puzzle_id = _get_current_puzzle_id()
+	if puzzle_id.is_empty():
+		return
+	var puzzle = PuzzleEngine.get_puzzle(puzzle_id)
+	if puzzle.is_empty():
+		return
+	var unlocked_any = false
+	if puzzle.has("unlock_tool") and not puzzle["unlock_tool"].is_empty():
+		GameState.unlock_tool(puzzle["unlock_tool"])
+		unlocked_any = true
+	if puzzle.has("unlock_next") and not puzzle["unlock_next"].is_empty():
+		GameState.unlock_tool(puzzle["unlock_next"])
+		unlocked_any = true
+	if unlocked_any:
+		_refresh_tool_selector(true)
+		_refresh_write_tool_selector()
+
+
 ## 加密发送（写信）
 func _on_encrypt_pressed() -> void:
 	if not chapter_decrypted and GameState.current_chapter != 6:
@@ -1384,7 +1590,7 @@ func _on_encrypt_pressed() -> void:
 		key = write_key_input.text.strip_edges()
 	# 获取选中的加密工具
 	var write_tool_id = "caesar_wheel"
-	if write_tool_selector and write_tool_selector.item_count > 0:
+	if write_tool_selector and write_tool_selector.item_count > 0 and write_tool_selector.selected >= 0:
 		write_tool_id = write_tool_selector.get_item_metadata(write_tool_selector.selected)
 	# 根据工具加密
 	var encrypted = ""
@@ -1421,7 +1627,10 @@ func _on_encrypt_pressed() -> void:
 			encrypted = plaintext
 			method_name = "明文"
 	letter_sent = true
+	print("[DEBUG] Letter sent! letter_sent=true, chapter=", GameState.current_chapter)
 	SoundManager.play_modem()
+	# 写信发送后解锁下一章工具（原在解密成功时解锁，现推迟到写信后）
+	_unlock_next_chapter_tools()
 	# 彩蛋检测：收件人是ME，信件内容是ADYTUM，且用了RSA加密
 	if recipient.to_upper() == "ME" and write_tool_id == "rsa_browser" and plaintext.to_upper() == "ADYTUM":
 		_set_write_output("[color=green]信件已用%s加密并发送给ME。[/color]\n\n[color=yellow]等待回复...[/color]" % method_name)
@@ -1431,7 +1640,7 @@ func _on_encrypt_pressed() -> void:
 		# 如果不是第6章，仍然显示▼让玩家继续主线
 		if GameState.current_chapter < 6 and chapter_decrypted:
 			await get_tree().create_timer(1.0).timeout
-			_switch_tab(0)
+			await _switch_tab(0)
 			if next_chapter_btn:
 				next_chapter_btn.visible = true
 		return
@@ -1446,9 +1655,10 @@ func _on_encrypt_pressed() -> void:
 			return  # 彩蛋演出由Desktop接管，不自动切tab
 	# 写信成功后，切回解密页并显示下一章按钮（第6章无下一章，不显示）
 	await get_tree().create_timer(2.0).timeout
-	_switch_tab(0)
+	await _switch_tab(0)
 	if next_chapter_btn and GameState.current_chapter < 6:
 		next_chapter_btn.visible = true
+		print("[DEBUG] ▼ button shown after letter send, chapter=", GameState.current_chapter)
 
 
 ## 生成ME的回信（加密内容，玩家需要自己解密）
@@ -1504,14 +1714,25 @@ func _vigenere_encrypt(text: String, key: String) -> String:
 
 
 func _get_current_puzzle_id() -> String:
-	match GameState.current_chapter:
-		1: return "ch1_caesar"
-		2: return "ch2_vigenere"
-		3: return "ch3_enigma"
-		4: return "ch4_kerberos"
-		5: return "ch5_rsa"
-		6: return "ch6_shamir"
-		_: return ""
+	# 优先根据当前选中的工具确定谜题ID，而不是 GameState.current_chapter
+	# 这样即使玩家在章节切换前手动切换工具，提示系统也能显示正确的提示
+	match current_tool_id:
+		"caesar_wheel": return "ch1_caesar"
+		"vigenere": return "ch2_vigenere"
+		"enigma": return "ch3_enigma"
+		"kerberos": return "ch4_kerberos"
+		"rsa_browser": return "ch5_rsa"
+		"shamir": return "ch6_shamir"
+		_:
+			# 回退到章节映射
+			match GameState.current_chapter:
+				1: return "ch1_caesar"
+				2: return "ch2_vigenere"
+				3: return "ch3_enigma"
+				4: return "ch4_kerberos"
+				5: return "ch5_rsa"
+				6: return "ch6_shamir"
+				_: return ""
 
 
 func _show_output(text: String) -> void:
@@ -1529,6 +1750,10 @@ func _set_write_output(text: String) -> void:
 
 
 func _on_tool_unlocked(tool_id: String) -> void:
+	# 解密成功流程中跳过输出刷新，避免覆盖成功动画和剧情文本
+	# 工具选择器在 _on_puzzle_success 末尾统一刷新
+	if _puzzle_success_handled:
+		return
 	_refresh_tool_selector()
 	_refresh_write_tool_selector()
 	if decrypt_output:
@@ -1537,7 +1762,9 @@ func _on_tool_unlocked(tool_id: String) -> void:
 
 
 func _on_chapter_changed(chapter: int) -> void:
-	_setup_chapter(chapter)
+	print("[DEBUG] _on_chapter_changed: chapter=", chapter)
+	await _setup_chapter(chapter)
+	print("[DEBUG] _on_chapter_changed: _setup_chapter completed for chapter=", chapter)
 
 
 func _on_puzzle_solved(puzzle_id: String) -> void:
@@ -1584,14 +1811,18 @@ func _show_fallback_hint(puzzle_id: String) -> void:
 	if puzzle.is_empty():
 		return
 	var hint = puzzle.get("hint_after_3_fails", "")
-	if not hint.is_empty():
+	if not hint.is_empty() and decrypt_output:
 		decrypt_output.append_text("\n\n[color=gray]" + hint + "[/color]")
 
 
 ## 解谜失败3次的内心反思（主角对自身能力的怀疑）
 ## 使用 call_deferred 延迟调用，避免被 _show_caesar_preview/_show_decrypt_preview 覆盖
 func _show_fail_reflection() -> void:
-	var reflect_id = "puzzle_fail_reflection_ch" + str(GameState.current_chapter)
+	# 根据当前工具确定章节号，而不是 GameState.current_chapter
+	var ch = _get_chapter_from_tool(current_tool_id)
+	if ch == 0:
+		ch = GameState.current_chapter
+	var reflect_id = "puzzle_fail_reflection_ch" + str(ch)
 	var reflect_text = NarrativeSystem.get_text(reflect_id)
 	if reflect_text.is_empty() or reflect_text.begins_with("[文本缺失"):
 		return
@@ -1605,7 +1836,7 @@ func _show_extended_hint(puzzle_id: String) -> void:
 	if puzzle.is_empty():
 		return
 	var hint = puzzle.get("hint_extended", "")
-	if not hint.is_empty():
+	if not hint.is_empty() and decrypt_output:
 		decrypt_output.append_text("\n\n[color=#ffaa44]" + hint + "[/color]")
 
 
@@ -1615,7 +1846,7 @@ func _show_critical_hint(puzzle_id: String) -> void:
 	if puzzle.is_empty():
 		return
 	var hint = puzzle.get("hint_critical", "")
-	if not hint.is_empty():
+	if not hint.is_empty() and decrypt_output:
 		decrypt_output.append_text("\n\n[color=#ff6644]如果你实在解不开，答案在这里：[/color]\n[color=#ff6644]" + hint + "[/color]\n[color=gray]（密码学的乐趣在于过程。但如果卡住了，不妨看看答案，继续体验剧情。）[/color]")
 
 

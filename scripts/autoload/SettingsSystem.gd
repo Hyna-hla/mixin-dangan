@@ -11,10 +11,13 @@ var text_speed: float = 1.0     # 0.5=慢, 1=正常, 2=快
 var colorblind_mode: bool = false
 var language: String = "zh"
 var _extra_settings: Dictionary = {}  # 通用设置存储
+var _crt_shader: Shader = null  # 缓存的CRT着色器引用
+var _crt_nodes: Array = []  # 缓存已发现的CRT overlay节点
 
 const SETTINGS_PATH := "user://settings.json"
 
 func _ready() -> void:
+	_crt_shader = load("res://assets/shaders/crt.gdshader")
 	load_settings()
 	_apply_settings()
 
@@ -65,44 +68,55 @@ func _apply_settings() -> void:
 	_apply_crt_intensity()
 
 func _apply_crt_intensity() -> void:
-	# 遍历场景树找到 CRT overlay 并更新着色器参数
-	var tree = get_tree()
-	if not tree:
-		return
-	var root = tree.root
-	_update_crt_on_node(root)
+	# 清理已销毁的缓存节点
+	_crt_nodes = _crt_nodes.filter(func(n): return is_instance_valid(n))
+	# 缓存为空时遍历场景树查找CRT节点
+	if _crt_nodes.is_empty():
+		var tree = get_tree()
+		if not tree:
+			return
+		_collect_crt_nodes(tree.root)
+	# 更新所有CRT节点的着色器参数
+	for node in _crt_nodes:
+		if is_instance_valid(node) and node.material is ShaderMaterial:
+			_apply_crt_params(node.material as ShaderMaterial)
 
-func _update_crt_on_node(node: Node) -> void:
+## 遍历场景树收集使用CRT着色器的节点（仅缓存为空时调用）
+func _collect_crt_nodes(node: Node) -> void:
 	if node is ColorRect and node.material is ShaderMaterial:
 		var mat = node.material as ShaderMaterial
-		if mat.shader == load("res://assets/shaders/crt.gdshader"):
-			match crt_intensity:
-				0.0:
-					mat.set_shader_parameter("scanline_strength", 0.0)
-					mat.set_shader_parameter("aberration", 0.0)
-					mat.set_shader_parameter("flicker", 0.0)
-					mat.set_shader_parameter("vignette", 0.0)
-					mat.set_shader_parameter("glitch_intensity", 0.0)
-					mat.set_shader_parameter("static_noise", 0.0)
-					mat.set_shader_parameter("phosphor_glow", 0.0)
-				1.0:
-					mat.set_shader_parameter("scanline_strength", 0.25)
-					mat.set_shader_parameter("aberration", 0.5)
-					mat.set_shader_parameter("flicker", 0.015)
-					mat.set_shader_parameter("vignette", 0.3)
-					mat.set_shader_parameter("glitch_intensity", 0.15)
-					mat.set_shader_parameter("static_noise", 0.03)
-					mat.set_shader_parameter("phosphor_glow", 0.2)
-				2.0:
-					mat.set_shader_parameter("scanline_strength", 0.4)
-					mat.set_shader_parameter("aberration", 1.2)
-					mat.set_shader_parameter("flicker", 0.03)
-					mat.set_shader_parameter("vignette", 0.5)
-					mat.set_shader_parameter("glitch_intensity", 0.3)
-					mat.set_shader_parameter("static_noise", 0.06)
-					mat.set_shader_parameter("phosphor_glow", 0.4)
+		if _crt_shader and mat.shader == _crt_shader:
+			_crt_nodes.append(node)
 	for child in node.get_children():
-		_update_crt_on_node(child)
+		_collect_crt_nodes(child)
+
+## 设置单个CRT材质的着色器参数
+func _apply_crt_params(mat: ShaderMaterial) -> void:
+	match crt_intensity:
+		0.0:
+			mat.set_shader_parameter("scanline_strength", 0.0)
+			mat.set_shader_parameter("aberration", 0.0)
+			mat.set_shader_parameter("flicker", 0.0)
+			mat.set_shader_parameter("vignette", 0.0)
+			mat.set_shader_parameter("glitch_intensity", 0.0)
+			mat.set_shader_parameter("static_noise", 0.0)
+			mat.set_shader_parameter("phosphor_glow", 0.0)
+		1.0:
+			mat.set_shader_parameter("scanline_strength", 0.25)
+			mat.set_shader_parameter("aberration", 0.5)
+			mat.set_shader_parameter("flicker", 0.015)
+			mat.set_shader_parameter("vignette", 0.3)
+			mat.set_shader_parameter("glitch_intensity", 0.15)
+			mat.set_shader_parameter("static_noise", 0.03)
+			mat.set_shader_parameter("phosphor_glow", 0.2)
+		2.0:
+			mat.set_shader_parameter("scanline_strength", 0.4)
+			mat.set_shader_parameter("aberration", 1.2)
+			mat.set_shader_parameter("flicker", 0.03)
+			mat.set_shader_parameter("vignette", 0.5)
+			mat.set_shader_parameter("glitch_intensity", 0.3)
+			mat.set_shader_parameter("static_noise", 0.06)
+			mat.set_shader_parameter("phosphor_glow", 0.4)
 
 ## 创建设置面板（可在任意场景调用）
 func create_settings_panel() -> AcceptDialog:
@@ -148,6 +162,9 @@ func create_settings_panel() -> AcceptDialog:
 				I18nSystem.set_language(lang)
 				save_settings()))
 	popup.add_child(vbox)
+	# 连接关闭信号以自动释放，防止内存泄漏
+	popup.confirmed.connect(popup.queue_free)
+	popup.canceled.connect(popup.queue_free)
 	return popup
 
 func _make_slider_row(label_text: String, value: float, min_v: float, max_v: float, step: float, on_change: Callable) -> HBoxContainer:

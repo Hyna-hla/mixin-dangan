@@ -6,6 +6,8 @@ signal text_displayed(text_id: String)
 
 # 叙事文本库: { text_id: { "text": "...", "after_easter_egg": "...", "requires": "trigger_id" } }
 var texts: Dictionary = {}
+# 二周目叙事文本库（文件名含 _ng_ 的文件）
+var ng_texts: Dictionary = {}
 
 
 func _ready() -> void:
@@ -24,15 +26,18 @@ func _load_texts() -> void:
 			_load_text_file("res://data/narrative/" + file_name)
 		file_name = dir.get_next()
 	dir.list_dir_end()
-	print("NarrativeSystem: loaded %d texts" % texts.size())
+	print("NarrativeSystem: loaded %d texts (%d NG+)" % [texts.size(), ng_texts.size()])
 
 
 func _load_text_file(path: String) -> void:
 	var data = _load_json(path)
 	if not data:
 		return
+	# 文件名含 _ng_ 的为二周目文本，存入独立字典
+	var is_ng = path.contains("_ng_")
+	var target = ng_texts if is_ng else texts
 	for key in data:
-		texts[key] = data[key]
+		target[key] = data[key]
 
 
 func _load_json(path: String) -> Dictionary:
@@ -44,12 +49,22 @@ func _load_json(path: String) -> Dictionary:
 	var json = JSON.new()
 	if json.parse(text) != OK:
 		return {}
-	return json.data
+	var data = json.data
+	# JSON根节点可能为Array等非字典类型，需校验
+	if typeof(data) != TYPE_DICTIONARY:
+		push_warning("NarrativeSystem: JSON root is not a Dictionary: " + path)
+		return {}
+	return data
 
 
-## 获取文本（支持二次曝光）
+## 获取文本（支持二次曝光 + 二周目切换）
 func get_text(text_id: String) -> String:
-	var text_data = texts.get(text_id, {})
+	# 二周目优先从ng_texts取，回退到主文本库
+	var source = ng_texts if GameState.is_new_game_plus else texts
+	var text_data = source.get(text_id, {})
+	if text_data.is_empty():
+		# 回退到主文本库（防止NG+文本缺失）
+		text_data = texts.get(text_id, {})
 	if text_data.is_empty():
 		return "[文本缺失: " + text_id + "]"
 
@@ -95,5 +110,8 @@ func get_tool_unlock_text(tool_id: String) -> String:
 
 ## 检查文本是否有二次曝光变体
 func has_easter_egg_variant(text_id: String) -> bool:
-	var text_data = texts.get(text_id, {})
+	var source = ng_texts if GameState.is_new_game_plus else texts
+	var text_data = source.get(text_id, {})
+	if text_data.is_empty():
+		text_data = texts.get(text_id, {})
 	return text_data.has("after_easter_egg")

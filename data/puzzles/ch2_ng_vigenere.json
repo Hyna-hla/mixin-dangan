@@ -1,0 +1,33 @@
+{
+	"id": "ch2_vigenere",
+	"chapter": 2,
+	"name": "自己的笔迹",
+	"type": "vigenere",
+	"description": "一封新的密信。信纸上的笔迹你认得出来——因为你写过。密钥也变了，变成一个你上次通关后学会的词。",
+	"cipher_text": "TKGL CE YRSK BMNGUKCFIQE MBQ DRMK VQLRU AUE A QYFY KOX AAIEE DBRNGM VGQ ZDAJKXHFS ZGEF APHL BN",
+	"answer": "adytum",
+	"answer_type": "key",
+	"decrypted_text": "THIS IS YOUR HANDWRITING THE DOOR BELOW HAS A NAME YOU CHOSE ADYTUM SIX FRAGMENTS WILL OPEN IT",
+	"fragment_id": 2,
+	"fragment_value": 7,
+	"unlock_tool": "enigma",
+	"unlock_next": "enigma",
+	"hint_after_3_fails": "上次密钥是firenze。这次换了。想想你在第一次通关时学到的那个词——那个开不了门但一直在你脑子里的词。——E.",
+	"hint_extended": "提示：密钥长度6。你在一周目结尾看到过这个词。它印在软盘的卷标上。屏幕开机时也闪过。意思是\"不可接近之地\"。",
+	"hint_critical": "密钥是adytum。那个地下三层房间里你给它起的名字。",
+	"archive_location": {
+		"floor": "3F",
+		"shelf": "文艺复兴捐赠区",
+		"call_number": "C-1467-02-NG",
+		"description": "美第奇档案盒里多了一封信。火漆颜色和上次不同——深红变成了黑色。信封上写着\"给认出笔迹的人\"。"
+	},
+	"dark_layers": {
+		"enigma": {
+			"puzzle_id": "ch2_vigenere_dark_enigma_ng",
+			"description": "黑色火漆碎片上的微型编码，用Enigma解密后可见。",
+			"hidden_text": "你认出自己的字迹了。比上一个周期快了三小时。继续走。——L."
+		}
+	},
+	"ng_plus": true,
+	"ng_note": "二周目谜题。密钥使用一周目通关后玩家学到的ADYTUM一词。E.承认这次你走得更快。"
+}

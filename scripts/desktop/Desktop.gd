@@ -192,6 +192,21 @@ var dos_boot_lines: Array[String] = [
 func _ready() -> void:
 	_apply_theme()
 	_apply_crt_effect()
+	# CRT显示器背景图（桌面深处的暗色叠加）
+	var crt_path = "res://assets/images/crt_monitor.jpg"
+	if FileAccess.file_exists(crt_path):
+		var crt_tex = load(crt_path)
+		if crt_tex:
+			var crt_bg = TextureRect.new()
+			crt_bg.texture = crt_tex
+			crt_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+			crt_bg.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+			crt_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			crt_bg.modulate = Color(0.15, 0.12, 0.08, 0.3)
+			crt_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			crt_bg.z_index = -1
+			add_child(crt_bg)
+			move_child(crt_bg, 0)
 	cipher_app.visible = false
 	terminal.visible = false
 	boot_screen.visible = true
@@ -203,6 +218,8 @@ func _ready() -> void:
 		GameState.tool_unlocked.connect(_on_tool_unlocked)
 	if not GameState.fragment_collected.is_connected(_on_fragment_collected):
 		GameState.fragment_collected.connect(_on_fragment_collected)
+	if not GameState.chapter_changed.is_connected(_on_desktop_chapter_changed):
+		GameState.chapter_changed.connect(_on_desktop_chapter_changed)
 	# 连接CRT闪烁信号
 	if cipher_app.has_signal("crt_flicker_requested"):
 		cipher_app.crt_flicker_requested.connect(_crt_flicker)
@@ -212,6 +229,9 @@ func _ready() -> void:
 	# 连接真结局信号
 	if cipher_app.has_signal("true_ending_triggered"):
 		cipher_app.true_ending_triggered.connect(_start_true_ending)
+	# 连接NG+结局信号（打破循环）
+	if cipher_app.has_signal("ng_plus_ending_triggered"):
+		cipher_app.ng_plus_ending_triggered.connect(_start_ng_plus_ending)
 	# 连接档案探索信号
 	if cipher_app.has_signal("archive_requested"):
 		cipher_app.archive_requested.connect(_on_archive_requested)
@@ -220,6 +240,12 @@ func _ready() -> void:
 	# 邮件弹窗初始化
 	mail_popup.visible = false
 	mail_popup.z_index = 150
+	# 项目约束：所有RichTextLabel需margin_top: 6
+	if mail_body:
+		mail_body.add_theme_constant_override("margin_top", 6)
+		mail_body.add_theme_constant_override("margin_left", 4)
+		mail_body.add_theme_constant_override("margin_right", 4)
+		mail_body.add_theme_constant_override("margin_bottom", 4)
 	# 连接邮件信号
 	if cipher_app.has_signal("mail_received"):
 		cipher_app.mail_received.connect(_on_mail_received)
@@ -585,6 +611,13 @@ func _play_archive_wipe(reverse: bool = false) -> void:
 
 
 ## 状态栏闪烁确认
+func _get_status_default() -> String:
+	var ch = GameState.current_chapter
+	if ch >= 1 and ch <= 6:
+		return "C:\\ADYTUM> [CH %d/6] _" % ch
+	return "C:\\ADYTUM> _"
+
+
 func _flash_status_bar(msg: String) -> void:
 	if not status_bar:
 		return
@@ -595,6 +628,8 @@ func _flash_status_bar(msg: String) -> void:
 	tween.tween_property(status_bar, "theme_override_colors/font_color", flash_color, 0.08)
 	tween.tween_interval(0.15)
 	tween.tween_property(status_bar, "theme_override_colors/font_color", orig_color, 0.3)
+	# 闪烁结束后恢复含章节进度的默认文本
+	tween.tween_callback(func(): status_bar.text = _get_status_default())
 
 
 ## 生成DOS风格面板样式
@@ -670,6 +705,38 @@ func _play_screen_shake(intensity: float = 8.0, duration: float = 0.3) -> void:
 	tween.tween_property(cipher_app, "position", orig_pos, step_time)
 
 
+## 开机时软盘读取画面（短暂浮现后淡出）
+var _floppy_rect: TextureRect = null
+
+func _show_floppy_flash() -> void:
+	var floppy_path = "res://assets/images/floppy_disk.jpg"
+	if not FileAccess.file_exists(floppy_path):
+		return
+	var tex = load(floppy_path)
+	if not tex:
+		return
+	if _floppy_rect and is_instance_valid(_floppy_rect):
+		_floppy_rect.queue_free()
+	_floppy_rect = TextureRect.new()
+	_floppy_rect.texture = tex
+	_floppy_rect.set_anchors_preset(Control.PRESET_CENTER)
+	_floppy_rect.offset_left = -80
+	_floppy_rect.offset_top = -80
+	_floppy_rect.offset_right = 80
+	_floppy_rect.offset_bottom = 80
+	_floppy_rect.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	_floppy_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_floppy_rect.modulate = Color(0.8, 0.7, 0.4, 0.0)
+	_floppy_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_floppy_rect.z_index = 105
+	boot_screen.add_child(_floppy_rect)
+	var tween = create_tween()
+	tween.tween_property(_floppy_rect, "modulate:a", 0.5, 0.2)
+	tween.tween_interval(0.5)
+	tween.tween_property(_floppy_rect, "modulate:a", 0.0, 0.5)
+	tween.tween_callback(_floppy_rect.queue_free)
+
+
 func _start_boot_sequence() -> void:
 	booting = true
 	boot_label.visible = false
@@ -716,9 +783,10 @@ func _start_boot_sequence() -> void:
 	bios_text.visible = true
 	for line in dos_boot_lines:
 		bios_text.text += line + "\n"
-		# CIPHER.EXE加载时播放软驱声
+		# CIPHER.EXE加载时播放软驱声 + 显示软盘图
 		if line.begins_with("Loading CIPHER"):
 			SoundManager.play_floppy()
+			_show_floppy_flash()
 		# 加载进度条行稍快，其他行正常速度
 		var wait = 0.15 if line.begins_with("  [") else 0.3
 		await get_tree().create_timer(wait).timeout
@@ -733,28 +801,39 @@ func _start_boot_sequence() -> void:
 
 	boot_screen.visible = false
 	booting = false
-	# 先隐藏 cipher_app，等 _setup_chapter 完成剧情阶段设置后再显示
-	cipher_app.visible = false
-	cipher_app.modulate.a = 0.0
-	# 仅在新游戏时从第1章开始；读档时保留存档章节
-	if GameState.current_chapter < 1:
-		GameState.set_chapter(1)
-	else:
-		# 恢复到存档章节
-		cipher_app._setup_chapter(GameState.current_chapter)
-	# 现在 cipher_app 的 _setup_chapter 已经隐藏了工具UI、设置了剧情阶段
-	# 可以安全显示了
+	# 先隐藏工具UI，防止暖机期间显示
+	cipher_app._hide_tool_ui()
 	cipher_app.visible = true
+	cipher_app.modulate.a = 0.0
 	# CRT暖机：从暗到亮渐进（总时长3秒）
 	var warmup = create_tween()
 	warmup.tween_property(cipher_app, "modulate:a", 0.3, 1.0)
 	warmup.tween_property(cipher_app, "modulate:a", 0.7, 1.0)
 	warmup.tween_property(cipher_app, "modulate:a", 1.0, 1.0)
 	await warmup.finished
+	# 暖机完成后，开始章节设置（包含标题卡过场动画 + 剧情文本）
+	if GameState.current_chapter < 1:
+		GameState.set_chapter(1)
+	else:
+		# 恢复到存档章节
+		await cipher_app._setup_chapter(GameState.current_chapter)
+	# 状态栏背景图
+	var sbg_path = "res://assets/images/status_bar_bg.jpg"
+	if FileAccess.file_exists(sbg_path):
+		var sbg_tex = load(sbg_path)
+		if sbg_tex and status_bar:
+			var sbg_rect = TextureRect.new()
+			sbg_rect.texture = sbg_tex
+			sbg_rect.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+			sbg_rect.offset_top = -24
+			sbg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			sbg_rect.modulate = Color(0.3, 0.25, 0.12, 0.5)
+			sbg_rect.z_index = -1
+			status_bar.add_child(sbg_rect)
 	# 启动环境嗡鸣
 	SoundManager.play_ambient_start()
 	if status_bar:
-		status_bar.text = "C:\\ADYTUM> _"
+		status_bar.text = _get_status_default()
 	# 检查是否解锁B1终端
 	_check_b1_availability()
 
@@ -772,8 +851,12 @@ func _show_b1_icon() -> void:
 		return
 	b1_icon = Button.new()
 	b1_icon.text = "B1.EXE"
-	b1_icon.position = Vector2(750, 120)
-	b1_icon.size = Vector2(100, 40)
+	# 使用锚点定位到右上角，确保不同分辨率下位置正确
+	b1_icon.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	b1_icon.offset_left = -120
+	b1_icon.offset_top = 44
+	b1_icon.offset_right = -12
+	b1_icon.offset_bottom = 84
 	b1_icon.z_index = 50
 	b1_icon.add_theme_font_size_override("font_size", 14)
 	if not b1_icon.pressed.is_connected(_open_b1_terminal):
@@ -865,7 +948,7 @@ func _open_b1_terminal() -> void:
 	b1_output.bbcode_enabled = true
 	b1_output.add_theme_color_override("default_color", Color(0.7, 0.8, 0.7))
 	b1_output.add_theme_font_size_override("font_size", 13)
-	b1_output.add_theme_constant_override("margin_top", 4)
+	b1_output.add_theme_constant_override("margin_top", 6)
 	b1_output.text = "[color=#888888]提示：钥匙不在一个地方。埃里克把它拆碎了。[/color]"
 	if GameState.b1_unlocked:
 		b1_output.text = "[color=green]B1层已解锁。[/color]"
@@ -1056,6 +1139,368 @@ func _start_true_ending() -> void:
 	_play_true_ending_cg(lines)
 
 
+## NG+结局（打破循环 → 亲手关闭CIPHER.EXE → B1层 → 笑脸）
+func _start_ng_plus_ending() -> void:
+	GameState.mark_ending_seen("true")
+	SoundManager.stop_bgm_instant()
+	SoundManager.play_door()
+	SoundManager.play_ambient_stop()
+	_play_ng_plus_ending_cg()
+
+
+func _play_ng_plus_ending_cg() -> void:
+	_cg_skipped = false
+	Steamworks.unlock_achievement(Steamworks.ACH_TRUE_ENDING)
+	# ── CG overlay setup ──
+	var cg_bg = ColorRect.new()
+	cg_bg.color = Color(0.02, 0.02, 0.02, 1)
+	cg_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cg_overlay.add_child(cg_bg)
+	var cg_label = RichTextLabel.new()
+	cg_label.bbcode_enabled = true
+	cg_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cg_label.offset_left = 60
+	cg_label.offset_top = 60
+	cg_label.offset_right = -60
+	cg_label.offset_bottom = -100
+	cg_label.add_theme_color_override("default_color", Color(1.0, 0.78, 0.35))
+	cg_label.add_theme_font_size_override("normal_font_size", 16)
+	cg_label.scroll_following = true
+	cg_label.add_theme_constant_override("margin_top", 6)
+	cg_label.add_theme_constant_override("margin_left", 4)
+	cg_label.add_theme_constant_override("margin_right", 4)
+	cg_label.add_theme_constant_override("margin_bottom", 4)
+	_c_label_setup(cg_label)
+	cg_overlay.add_child(cg_label)
+	# 跳过按钮
+	var skip_btn = Button.new()
+	skip_btn.text = "跳过 ▶▶"
+	skip_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	skip_btn.offset_left = -120
+	skip_btn.offset_top = -50
+	skip_btn.offset_right = -20
+	skip_btn.offset_bottom = -20
+	skip_btn.add_theme_font_size_override("font_size", 14)
+	skip_btn.z_index = 310
+	if not skip_btn.pressed.is_connected(_on_cg_skip):
+		skip_btn.pressed.connect(_on_cg_skip)
+	cg_overlay.add_child(skip_btn)
+	cg_overlay.visible = true
+	cg_overlay.z_index = 300
+	cg_overlay.modulate.a = 1.0
+	var current_label = cg_label
+
+	# ── Phase 1: 打破循环 (ch6_final) ──
+	var final_text = NarrativeSystem.get_text("ch6_final")
+	if not final_text.is_empty() and not final_text.begins_with("[文本缺失"):
+		for paragraph in final_text.split("\n"):
+			if _cg_skipped:
+				break
+			if paragraph.is_empty():
+				cg_label.append_text("\n")
+				await get_tree().create_timer(0.4).timeout
+			else:
+				SoundManager.play_text_line()
+				cg_label.append_text("[color=#aaaabb]> %s[/color]\n" % paragraph)
+				var wait = 1.5 if paragraph.length() > 30 else 1.0
+				await get_tree().create_timer(wait).timeout
+	else:
+		cg_label.append_text("[color=#aaaabb]> 你放下了笔。你转身走了。[/color]\n")
+		await get_tree().create_timer(1.5).timeout
+
+	# ── Phase 2: 亲手关闭 CIPHER.EXE（神圣时刻）──
+	if not _cg_skipped:
+		cg_label.append_text("\n")
+		await get_tree().create_timer(3.0).timeout
+		var sacred_lines: Array[String] = [
+			"> 你走了。你推开档案馆大门。外面的空气涌进来。湿的。暖的。天快亮了。",
+			"> 你站在门外。你走了三步。",
+			"> 你停了。",
+			"",
+			"> 你转身。你走了回去。门在身后关上。走廊又暗了。",
+			"> 四十七步。你走回地下室。",
+			"> 486的屏幕亮着。",
+			"> 你关过它。它又亮了。",
+			"> CIPHER.EXE的光标在闪。右上角的叉亮了。",
+			"> 你看着那个叉。站了很久。",
+			"> 然后你走过去。",
+		]
+		for line in sacred_lines:
+			if _cg_skipped:
+				break
+			if line.is_empty():
+				cg_label.append_text("\n")
+				await get_tree().create_timer(0.8).timeout
+			else:
+				SoundManager.play_text_line()
+				var is_highlight = line == "> 然后你走过去。"
+				if is_highlight:
+					cg_label.append_text("[color=#ffe680]%s[/color]\n" % line)
+				else:
+					cg_label.append_text("[color=#aaaabb]%s[/color]\n" % line)
+				var wait_time = 1.8 if line.length() > 20 else 1.2
+				await get_tree().create_timer(wait_time).timeout
+		# 神圣停顿
+		if not _cg_skipped:
+			await get_tree().create_timer(2.0).timeout
+		# 交互式关闭按钮 — 带脉冲发光
+		if not _cg_skipped:
+			var close_btn = Button.new()
+			close_btn.text = "×  关闭 CIPHER.EXE  ×"
+			close_btn.set_anchors_preset(Control.PRESET_CENTER)
+			close_btn.offset_left = -140
+			close_btn.offset_right = 140
+			close_btn.offset_top = -24
+			close_btn.offset_bottom = 28
+			close_btn.add_theme_font_size_override("font_size", 17)
+			close_btn.add_theme_color_override("font_color", Color(1.0, 0.78, 0.35))
+			close_btn.add_theme_color_override("font_hover_color", Color(1.0, 0.9, 0.55))
+			close_btn.add_theme_color_override("font_pressed_color", Color(0.85, 0.55, 0.15))
+			close_btn.z_index = 310
+			cg_overlay.add_child(close_btn)
+			# 脉冲发光
+			var pulse_tween = create_tween()
+			pulse_tween.set_loops()
+			pulse_tween.tween_property(close_btn, "modulate:a", 0.55, 0.9)
+			pulse_tween.tween_property(close_btn, "modulate:a", 1.0, 0.9)
+			# 等待玩家点击
+			var close_clicked = false
+			close_btn.pressed.connect(func(): close_clicked = true)
+			while not close_clicked and not _cg_skipped:
+				await get_tree().create_timer(0.1).timeout
+			# 点击后：停止脉冲，播放关机音，按钮淡出
+			if is_instance_valid(pulse_tween):
+				pulse_tween.kill()
+			if is_instance_valid(close_btn):
+				SoundManager.play_power_off()
+				var fade_tween = create_tween()
+				fade_tween.tween_property(close_btn, "modulate:a", 0.0, 0.6)
+				await fade_tween.finished
+				close_btn.queue_free()
+			# 神圣沉默 — 关闭后的寂静
+			if not _cg_skipped:
+				cg_label.append_text("\n[color=#aaaabb]> CIPHER.EXE 已关闭。[/color]\n")
+				await get_tree().create_timer(3.0).timeout
+
+	# ── Phase 3: CRT关机动画 → 切换到B1文本层 ──
+	if not _cg_skipped:
+		skip_btn.visible = false
+		# CRT关机效果
+		var flash = ColorRect.new()
+		flash.color = Color(1, 1, 1, 0.0)
+		flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+		flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		flash.z_index = 400
+		cg_overlay.add_child(flash)
+		var crt_line = ColorRect.new()
+		crt_line.color = Color(1.0, 0.78, 0.35, 1.0)
+		crt_line.set_anchors_preset(Control.PRESET_CENTER)
+		crt_line.offset_left = -512
+		crt_line.offset_right = 512
+		crt_line.offset_top = -384
+		crt_line.offset_bottom = 384
+		crt_line.z_index = 399
+		crt_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cg_overlay.add_child(crt_line)
+		var black_screen = ColorRect.new()
+		black_screen.color = Color(0, 0, 0, 0.0)
+		black_screen.set_anchors_preset(Control.PRESET_FULL_RECT)
+		black_screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		black_screen.z_index = 401
+		cg_overlay.add_child(black_screen)
+		var pw = create_tween()
+		pw.tween_property(flash, "color:a", 1.0, 0.05)
+		pw.tween_property(flash, "color:a", 0.0, 0.05)
+		pw.tween_property(crt_line, "offset_top", -1, 0.4)
+		pw.parallel().tween_property(crt_line, "offset_bottom", 1, 0.4)
+		pw.tween_property(crt_line, "color:a", 0.0, 0.15)
+		pw.parallel().tween_property(black_screen, "color:a", 1.0, 0.15)
+		await pw.finished
+		flash.queue_free()
+		crt_line.queue_free()
+		cg_label.visible = false
+		skip_btn.visible = true
+		# B1文本层
+		var b1_label = RichTextLabel.new()
+		b1_label.bbcode_enabled = true
+		b1_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+		b1_label.offset_left = 60
+		b1_label.offset_top = 60
+		b1_label.offset_right = -60
+		b1_label.offset_bottom = -100
+		b1_label.add_theme_color_override("default_color", Color(1.0, 0.78, 0.35))
+		b1_label.add_theme_font_size_override("normal_font_size", 16)
+		b1_label.scroll_following = true
+		b1_label.add_theme_constant_override("margin_top", 6)
+		b1_label.add_theme_constant_override("margin_left", 4)
+		b1_label.add_theme_constant_override("margin_right", 4)
+		b1_label.add_theme_constant_override("margin_bottom", 4)
+		_c_label_setup(b1_label)
+		b1_label.z_index = 410
+		cg_overlay.add_child(b1_label)
+		current_label = b1_label
+
+	# ── Phase 4: 前往B1 ──
+	if not _cg_skipped:
+		var b1_lines: Array[String] = [
+			"> 屏幕暗了。风扇停了。嗡嗡声消失了。",
+			"> 安静。",
+			"> 你从未听过这种安静。整个游戏，486的风扇一直在响。",
+			"> 现在什么都没有了。",
+			"",
+			"> 你站起来。走廊很暗。应急灯发出微弱的光。",
+			"> 你的脚步声在空楼里回响。",
+			"> 你走向楼梯。向上。",
+			"> 数据流构成的背影缓缓向上走楼梯。从B2到B1。",
+			"> 你的身体在黑暗中发出微光。像素化的光。你由数据构成。你一直由数据构成。",
+			"",
+			"> B1。前往。",
+			"",
+			"> 楼梯尽头是一扇门。金属的。没有编号。",
+			"> 门上刻着一行字：B1。",
+			"> 门已经解锁了。你不需要钥匙。不需要密码。不需要碎片。",
+			"> 你打破了循环。门为你打开了。",
+			"",
+			"> 你站在门前。站了很久。",
+			"> 空气从门缝里渗出来。冷的。干的。旧纸和金属锈的味道。",
+			"> 和B2一样。和所有档案室一样。",
+			"> 你不知道门后面是什么。",
+			"> 你推开了门。",
+		]
+		for line in b1_lines:
+			if _cg_skipped:
+				break
+			if line.is_empty():
+				current_label.append_text("\n")
+				await get_tree().create_timer(0.5).timeout
+			else:
+				SoundManager.play_text_line()
+				current_label.append_text("[color=#aaaabb]%s[/color]\n" % line)
+				var w = 1.5 if line.length() > 25 else 1.0
+				await get_tree().create_timer(w).timeout
+
+	# ── Phase 5: 六个省略号逐个打出 ──
+	if not _cg_skipped:
+		current_label.append_text("\n")
+		await get_tree().create_timer(2.0).timeout
+		var dots = ""
+		for i in range(6):
+			if _cg_skipped:
+				break
+			dots += "·"
+			SoundManager.play_text_line()
+			current_label.append_text("[color=#ffe680]  %s[/color]\n" % dots)
+			await get_tree().create_timer(0.9).timeout
+		if not _cg_skipped:
+			current_label.append_text("\n")
+			await get_tree().create_timer(1.5).timeout
+
+	# ── Phase 6: 电脑开机 + b1.doc ──
+	if not _cg_skipped:
+		SoundManager.play_text_line()
+		current_label.append_text("[color=#aaaabb]> 门后面是一间房间。比你想的小。[/color]\n")
+		await get_tree().create_timer(1.2).timeout
+		SoundManager.play_text_line()
+		current_label.append_text("[color=#aaaabb]> 一张桌子。一把椅子。桌上一台电脑。[/color]\n")
+		await get_tree().create_timer(1.2).timeout
+		SoundManager.play_text_line()
+		current_label.append_text("[color=#aaaabb]> 不是486。更旧。外壳发黄。屏幕是黑的。[/color]\n")
+		await get_tree().create_timer(1.5).timeout
+		SoundManager.play_text_line()
+		current_label.append_text("[color=#aaaabb]> 你走过去。你的手碰到键盘的瞬间——[/color]\n")
+		await get_tree().create_timer(1.0).timeout
+		SoundManager.play_crack()
+		current_label.append_text("[color=#88ff88]> 屏幕亮了。[/color]\n")
+		await get_tree().create_timer(1.5).timeout
+		# DOS开机 + b1.doc内容
+		var boot_lines: Array[String] = [
+			"C:\\> type b1.doc",
+			"",
+			"\"你以为你打破了循环。\"",
+			"\"但你有没有想过——\"",
+			"\"是谁让你走到B1的？\"",
+			"\"是谁让你推开了这扇门？\"",
+			"\"是谁让你坐在了这台电脑前？\"",
+			"\"你。每次都是你。\"",
+			"\"但'你'是谁决定的？\"",
+		]
+		for line in boot_lines:
+			if _cg_skipped:
+				break
+			if line.is_empty():
+				current_label.append_text("\n")
+				await get_tree().create_timer(0.5).timeout
+			else:
+				SoundManager.play_text_line()
+				current_label.append_text("[color=#88cc88]%s[/color]\n" % line)
+				await get_tree().create_timer(1.2).timeout
+
+	# ── Phase 7: 笑脸 ──
+	if not _cg_skipped:
+		await get_tree().create_timer(1.5).timeout
+		SoundManager.play_success()
+		current_label.append_text("\n[color=#ffe680]     .-------.[/color]\n")
+		await get_tree().create_timer(0.3).timeout
+		current_label.append_text("[color=#ffe680]    |  o   o  |[/color]\n")
+		await get_tree().create_timer(0.3).timeout
+		current_label.append_text("[color=#ffe680]    |    _    |[/color]\n")
+		await get_tree().create_timer(0.3).timeout
+		current_label.append_text("[color=#ffe680]    |   \\_/   |[/color]\n")
+		await get_tree().create_timer(0.3).timeout
+		current_label.append_text("[color=#ffe680]     '-------'[/color]\n")
+		await get_tree().create_timer(2.5).timeout
+		# 最终反思
+		var reflect_lines: Array[String] = [
+			"",
+			"> 屏幕上的笑脸盯着你。",
+			"> 它在笑。你不知道它在笑什么。",
+			"> 你不知道它笑了多久。",
+			"> 也许从1997年就开始了。",
+			"> 也许从你第一次走进档案馆就开始了。",
+			"> 你打破了循环。但你还在档案馆里。",
+			"> 你一直在档案馆里。",
+			"> 你将一直在档案馆里。",
+		]
+		for line in reflect_lines:
+			if _cg_skipped:
+				break
+			if line.is_empty():
+				current_label.append_text("\n")
+				await get_tree().create_timer(0.5).timeout
+			else:
+				SoundManager.play_text_line()
+				current_label.append_text("[color=#aaaabb]%s[/color]\n" % line)
+				await get_tree().create_timer(1.5).timeout
+
+	# ── Phase 8: 结局卡 ──
+	if not _cg_skipped:
+		current_label.append_text("\n\n")
+		await get_tree().create_timer(2.0).timeout
+	current_label.append_text("\n[color=#88ff88]          [ 密信档案 — NG+结局：打破循环 ][/color]\n")
+	current_label.append_text("[color=#88ff88]          [ B1层 — 待续 ][/color]\n")
+	# 未看彩蛋时添加提示
+	if not GameState.easter_egg_seen:
+		current_label.append_text("\n[color=#888888]          你还没给ME写过信。在写信页面输入ADYTUM。[/color]\n")
+
+	skip_btn.visible = false
+	# 返回按钮
+	var return_btn = Button.new()
+	return_btn.text = "返回主菜单"
+	return_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	return_btn.offset_left = -140
+	return_btn.offset_top = -50
+	return_btn.offset_right = -20
+	return_btn.offset_bottom = -20
+	return_btn.add_theme_font_size_override("font_size", 14)
+	return_btn.z_index = 310
+	return_btn.pressed.connect(func():
+		SoundManager.play_click()
+		SoundManager.play_ambient_stop()
+		get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")
+	)
+	cg_overlay.add_child(return_btn)
+
+
 ## 彩蛋结局（隐藏）
 func _start_easter_egg_cg() -> void:
 	GameState.mark_ending_seen("easter_egg")
@@ -1126,7 +1571,7 @@ func _play_true_ending_cg(lines: Array[String]) -> void:
 	cg_label.add_theme_constant_override("margin_left", 4)
 	cg_label.add_theme_constant_override("margin_right", 4)
 	cg_label.add_theme_constant_override("margin_bottom", 4)
-	c_label_setup(cg_label)
+	_c_label_setup(cg_label)
 	cg_overlay.add_child(cg_label)
 
 	# 跳过按钮
@@ -1246,7 +1691,7 @@ func _play_easter_egg_cg(lines: Array[String]) -> void:
 	cg_label.add_theme_constant_override("margin_left", 4)
 	cg_label.add_theme_constant_override("margin_right", 4)
 	cg_label.add_theme_constant_override("margin_bottom", 4)
-	c_label_setup(cg_label)
+	_c_label_setup(cg_label)
 	cg_overlay.add_child(cg_label)
 
 	# 跳过按钮
@@ -1376,7 +1821,7 @@ func _play_cg_sequence(lines: Array[String]) -> void:
 	cg_label.add_theme_constant_override("margin_left", 4)
 	cg_label.add_theme_constant_override("margin_right", 4)
 	cg_label.add_theme_constant_override("margin_bottom", 4)
-	c_label_setup(cg_label)
+	_c_label_setup(cg_label)
 	cg_overlay.add_child(cg_label)
 
 	# 跳过按钮
@@ -1692,7 +2137,7 @@ func _play_ww_easter_egg() -> void:
 	black.queue_free()
 
 
-func c_label_setup(label: RichTextLabel) -> void:
+func _c_label_setup(label: RichTextLabel) -> void:
 	# 加载系统字体
 	var sys_font = _load_system_mono_font()
 	if sys_font:
@@ -1712,6 +2157,12 @@ func _on_tool_unlocked(tool_id: String) -> void:
 
 func _on_fragment_collected(fragment_id: int) -> void:
 	_enqueue_notification("档案碎片已收集", "碎片 %d / 6" % fragment_id)
+
+
+## 章节变更时更新状态栏进度指示
+func _on_desktop_chapter_changed(_chapter: int) -> void:
+	if status_bar:
+		status_bar.text = _get_status_default()
 
 
 func _get_tool_display_name(tool_id: String) -> String:
@@ -1819,7 +2270,7 @@ func _on_mail_decrypt() -> void:
 	cipher_app.visible = true
 	cipher_app.call("load_mail_content", mail_content)
 	if status_bar:
-		status_bar.text = "C:\\ADYTUM> _"
+		status_bar.text = _get_status_default()
 
 
 ## 点击"新邮件"按钮重新打开弹窗

@@ -114,5 +114,19 @@
 	"archive.title": "档案室",
 	"archive.map": "空间地图",
 	"archive.back": "返回",
-	"archive.search": "搜索档案..."
+	"archive.search": "搜索档案...",
+	"main_menu.ng_plus": "[二周目]",
+	"main_menu.ng_plus_available": "NG+: AVAILABLE",
+	"msg.b1_unlocked": "B1层已解锁。",
+	"msg.b1_door_opening": "验证通过。B1层大门正在打开...",
+	"msg.b1_door_opened": "B1层的门开了。",
+	"msg.b1_ending": "[ B1层已开启 — 待续 ]",
+	"b1.terminal_prompt": "B1.EXE 终端",
+	"b1.input_hint": "输入RSA公钥 (N, e)",
+	"b1.verify": "验证",
+	"b1.access_granted": "访问已授权",
+	"b1.access_denied": "访问被拒绝",
+	"b1.close": "关闭终端",
+	"gallery.ng_plus_ending.unlocked": "[NG+结局 — 打破循环] ✓ 已解锁",
+	"gallery.ng_plus_ending.locked": "[NG+结局 — 打破循环] ✗ 未解锁"
 }

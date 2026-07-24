@@ -34,7 +34,15 @@ func load_game() -> void:
 	if data == null:
 		return
 	GameState.current_chapter = int(data.get("chapter", 1))
-	GameState.unlocked_tools = data.get("tools", [])
+	# 读档时根据元进度重新判定二周目状态
+	GameState.is_new_game_plus = GameState.true_ending_seen or GameState.easter_egg_seen or GameState.b1_unlocked
+	# 重建暗线映射表
+	if PuzzleEngine:
+		PuzzleEngine.rebuild_dark_layer_map()
+	GameState.unlocked_tools.clear()
+	var saved_tools = data.get("tools", [])
+	for tool_id in saved_tools:
+		GameState.unlocked_tools.append(tool_id)
 	var saved_frags = data.get("fragments", {})
 	for key in saved_frags:
 		GameState.fragments[int(key)] = saved_frags[key]

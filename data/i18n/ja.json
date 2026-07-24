@@ -114,5 +114,19 @@
 	"archive.title": "アーカイブ",
 	"archive.map": "マップ",
 	"archive.back": "戻る",
-	"archive.search": "アーカイブを検索..."
+	"archive.search": "アーカイブを検索...",
+	"main_menu.ng_plus": "[二周目]",
+	"main_menu.ng_plus_available": "NG+: AVAILABLE",
+	"msg.b1_unlocked": "B1層がロック解除されました。",
+	"msg.b1_door_opening": "認証成功。B1層のゲートが開いています...",
+	"msg.b1_door_opened": "B1層の扉が開いた。",
+	"msg.b1_ending": "[ B1層解放 — 続編に続く ]",
+	"b1.terminal_prompt": "B1.EXE 端末",
+	"b1.input_hint": "RSA公開鍵を入力 (N, e)",
+	"b1.verify": "認証",
+	"b1.access_granted": "アクセス許可",
+	"b1.access_denied": "アクセス拒否",
+	"b1.close": "端末を閉じる",
+	"gallery.ng_plus_ending.unlocked": "[NG+エンディング — 循環破壊] ✓ 解放済み",
+	"gallery.ng_plus_ending.locked": "[NG+エンディング — 循環破壊] ✗ 未解放"
 }

@@ -114,5 +114,19 @@
 	"archive.title": "Archive",
 	"archive.map": "Map",
 	"archive.back": "Back",
-	"archive.search": "Search archives..."
+	"archive.search": "Search archives...",
+	"main_menu.ng_plus": "[NG+]",
+	"main_menu.ng_plus_available": "NG+: AVAILABLE",
+	"msg.b1_unlocked": "B1 level unlocked.",
+	"msg.b1_door_opening": "Verification passed. B1 gate opening...",
+	"msg.b1_door_opened": "The B1 door is open.",
+	"msg.b1_ending": "[ B1 Unlocked — To Be Continued ]",
+	"b1.terminal_prompt": "B1.EXE Terminal",
+	"b1.input_hint": "Enter RSA public key (N, e)",
+	"b1.verify": "Verify",
+	"b1.access_granted": "Access Granted",
+	"b1.access_denied": "Access Denied",
+	"b1.close": "Close Terminal",
+	"gallery.ng_plus_ending.unlocked": "[NG+ Ending — Break the Loop] ✓ Unlocked",
+	"gallery.ng_plus_ending.locked": "[NG+ Ending — Break the Loop] ✗ Locked"
 }
