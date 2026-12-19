@@ -17,8 +17,9 @@ const LANG_NAMES: Dictionary = {
 func _ready() -> void:
 	_load_all_translations()
 	# 从设置加载语言偏好
-	if SettingsSystem and not SettingsSystem.language.is_empty():
-		current_lang = SettingsSystem.language
+	if SettingsSystem:
+		current_lang = SettingsSystem.language if _translations.has(SettingsSystem.language) else "zh"
+		SettingsSystem.language = current_lang
 
 ## 加载所有语言的翻译文件
 func _load_all_translations() -> void:
@@ -37,21 +38,15 @@ func _load_all_translations() -> void:
 
 ## 翻译文本
 func t(key: String) -> String:
-	if not _translations.has(current_lang):
-		return key
-	var table = _translations[current_lang]
-	if table.has(key):
-		return table[key]
-	# 回退到中文
-	if current_lang != "zh" and _translations.has("zh"):
-		var zh_table = _translations["zh"]
-		if zh_table.has(key):
-			return zh_table[key]
+	for lang in [current_lang, "zh"]:
+		var value = _translations.get(lang, {}).get(key)
+		if value is String and not value.strip_edges().is_empty():
+			return value
 	return key
 
 ## 切换语言
 func set_language(lang: String) -> void:
-	if lang not in _available_langs:
+	if not _translations.has(lang):
 		return
 	if lang == current_lang:
 		return
@@ -63,7 +58,11 @@ func set_language(lang: String) -> void:
 
 ## 获取可用语言列表
 func get_available_langs() -> Array[String]:
-	return _available_langs
+	var available: Array[String] = []
+	for lang in _available_langs:
+		if _translations.has(lang):
+			available.append(lang)
+	return available
 
 ## 获取语言显示名
 func get_lang_name(lang: String) -> String:

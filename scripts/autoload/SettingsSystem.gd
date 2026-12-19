@@ -121,30 +121,43 @@ func _apply_crt_params(mat: ShaderMaterial) -> void:
 ## 创建设置面板（可在任意场景调用）
 func create_settings_panel() -> AcceptDialog:
 	var popup = AcceptDialog.new()
-	popup.title = "设置"
-	popup.ok_button_text = "确定"
 	popup.add_theme_font_size_override("font_size", 14)
 	var vbox = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 12)
+	popup.add_child(vbox)
+	_fill_settings(popup, vbox)
+	popup.confirmed.connect(popup.queue_free)
+	popup.canceled.connect(popup.queue_free)
+	return popup
+
+# Rebuild after the option signal finishes, keeping the dialog and current values.
+func _fill_settings(popup: AcceptDialog, vbox: VBoxContainer) -> void:
+	if not is_instance_valid(popup) or popup.is_queued_for_deletion():
+		return
+	for row in vbox.get_children():
+		vbox.remove_child(row)
+		row.queue_free()
+	popup.title = I18nSystem.t("settings.title")
+	popup.ok_button_text = I18nSystem.t("button.confirm")
 	# 主音量
-	vbox.add_child(_make_slider_row("主音量", master_volume, 0.0, 1.0, 0.05,
+	vbox.add_child(_make_slider_row(I18nSystem.t("settings.master_volume"), master_volume, 0.0, 1.0, 0.05,
 		func(v): master_volume = v; _apply_settings(); save_settings()))
 	# 音效音量
-	vbox.add_child(_make_slider_row("音效音量", sfx_volume, 0.0, 1.0, 0.05,
+	vbox.add_child(_make_slider_row(I18nSystem.t("settings.sfx_volume"), sfx_volume, 0.0, 1.0, 0.05,
 		func(v): sfx_volume = v; save_settings()))
 	# BGM 音量
-	vbox.add_child(_make_slider_row("BGM 音量", bgm_volume, 0.0, 1.0, 0.05,
+	vbox.add_child(_make_slider_row(I18nSystem.t("settings.bgm_volume"), bgm_volume, 0.0, 1.0, 0.05,
 		func(v): bgm_volume = v; _apply_settings(); save_settings()))
 	# CRT 强度
-	vbox.add_child(_make_option_row("CRT 效果", ["关闭", "正常", "强烈"],
+	vbox.add_child(_make_option_row(I18nSystem.t("settings.crt_intensity"), [I18nSystem.t("settings.crt.off"), I18nSystem.t("settings.crt.normal"), I18nSystem.t("settings.crt.strong")],
 		int(crt_intensity),
 		func(idx): crt_intensity = float(idx); _apply_crt_intensity(); save_settings()))
 	# 打字速度
-	vbox.add_child(_make_option_row("打字速度", ["慢速", "正常", "快速"],
-		int(text_speed * 2.0 - 1.0) if text_speed <= 2.0 else 2,
+	vbox.add_child(_make_option_row(I18nSystem.t("settings.text_speed"), [I18nSystem.t("settings.speed.slow"), I18nSystem.t("settings.speed.normal"), I18nSystem.t("settings.speed.fast")],
+		0 if text_speed < 0.75 else (2 if text_speed >= 1.5 else 1),
 		func(idx): text_speed = [0.5, 1.0, 2.0][idx]; save_settings()))
 	# 色弱模式
-	vbox.add_child(_make_toggle_row("高对比模式", colorblind_mode,
+	vbox.add_child(_make_toggle_row(I18nSystem.t("settings.colorblind"), colorblind_mode,
 		func(v): colorblind_mode = v; save_settings()))
 	# 语言选择
 	if I18nSystem:
@@ -155,23 +168,16 @@ func create_settings_panel() -> AcceptDialog:
 			lang_names.append(I18nSystem.get_lang_name(langs[i]))
 			if langs[i] == language:
 				current_idx = i
-		vbox.add_child(_make_option_row("语言", lang_names, current_idx,
+		vbox.add_child(_make_option_row(I18nSystem.t("settings.language"), lang_names, current_idx,
 			func(idx):
-				var lang = langs[idx]
-				language = lang
-				I18nSystem.set_language(lang)
-				save_settings()))
-	popup.add_child(vbox)
-	# 连接关闭信号以自动释放，防止内存泄漏
-	popup.confirmed.connect(popup.queue_free)
-	popup.canceled.connect(popup.queue_free)
-	return popup
+				I18nSystem.set_language(langs[idx])
+				_fill_settings.call_deferred(popup, vbox)))
 
 func _make_slider_row(label_text: String, value: float, min_v: float, max_v: float, step: float, on_change: Callable) -> HBoxContainer:
 	var row = HBoxContainer.new()
 	var label = Label.new()
 	label.text = label_text
-	label.custom_minimum_size = Vector2(100, 0)
+	label.custom_minimum_size = Vector2(144, 0)
 	row.add_child(label)
 	var slider = HSlider.new()
 	slider.min_value = min_v
@@ -187,7 +193,7 @@ func _make_option_row(label_text: String, options: Array, selected: int, on_chan
 	var row = HBoxContainer.new()
 	var label = Label.new()
 	label.text = label_text
-	label.custom_minimum_size = Vector2(100, 0)
+	label.custom_minimum_size = Vector2(144, 0)
 	row.add_child(label)
 	var btn = OptionButton.new()
 	for opt in options:
@@ -201,7 +207,7 @@ func _make_toggle_row(label_text: String, value: bool, on_change: Callable) -> H
 	var row = HBoxContainer.new()
 	var label = Label.new()
 	label.text = label_text
-	label.custom_minimum_size = Vector2(100, 0)
+	label.custom_minimum_size = Vector2(144, 0)
 	row.add_child(label)
 	var btn = CheckButton.new()
 	btn.button_pressed = value
